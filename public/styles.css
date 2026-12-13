@@ -1376,3 +1376,5 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 #homeAccountingIssues{padding:0 16px}#homeAccountingIssues:empty{display:none}.account-issue-title{font-size:14px;margin:12px 0 6px}.account-issue-row{display:flex;align-items:center;justify-content:space-between;text-align:left;width:100%;gap:12px;background:#f3f5f7;border:0;border-radius:8px;padding:10px 12px;margin:6px 0;color:#153b63;font-size:13px}.account-issue-row>span:first-child{min-width:0;overflow-wrap:anywhere}.account-issue-row small{display:block;color:#647184;margin-top:4px;font-size:11px}.account-issue-row strong{display:block}.account-issue-row>span:last-child{flex-shrink:0}
 
 .advance-row{border-bottom:1px solid var(--border);padding:12px 0;overflow-wrap:anywhere}.advance-row .secondary-btn{margin:4px 6px 4px 0}.record-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;gap:5px!important}
+
+#fixedList .saving-item{flex-wrap:wrap;gap:8px}#fixedList .saving-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;gap:6px!important;margin-left:auto}
