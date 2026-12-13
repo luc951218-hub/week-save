@@ -122,7 +122,30 @@ function loadStatement(){const due=document.getElementById("statementDue").value
 function saveStatement(){const due=document.getElementById("statementDue").value,raw=document.getElementById("statementAmount").value,amount=Number(raw),o=data.accountOpening,note=document.getElementById("statementNote").value.trim();if(!o||!due||dateKey(parseDate(due))!==due||parseDate(due).getDate()!==(o.payDay||1)||billClosingDate(due,o)>dateKey(new Date())||!raw||!Number.isFinite(amount)||amount<0){alert("請輸入已結帳帳期的繳款日與正式帳單金額");return;}data.cardStatements={...(data.cardStatements||{}),[due]:{amount,note,updatedAt:new Date().toISOString()}};saveData();closeModal("statementModal");render();}
 function deleteStatement(){const due=document.getElementById("statementDue").value;if(!data.cardStatements?.[due])return;if(!confirm("移除正式帳單金額？刷卡及繳款紀錄仍保留。"))return;delete data.cardStatements[due];saveData();closeModal("statementModal");render();}
 
-function renderCardManagement(){const box=document.getElementById("cardCycles");box.replaceChildren();const o=data.accountOpening;if(!o){box.textContent="設定期初餘額後即可查看帳期。";return;}const today=dateKey(new Date()),p=calculateCardPeriods(accountEntries(),o,today,cardDue),rows=billRows(today);const row=(label,amount,sub,due)=>{const el=document.createElement("div");el.className="account-period";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small"),n=document.createElement("strong");b.textContent=label;c.textContent=sub;n.textContent=formatMoney(amount);a.append(b,c);if(due){const button=document.createElement("button");button.type="button";button.className="text-link";button.textContent="確認正式帳單";button.onclick=()=>openStatement(due);a.append(button);}el.append(a,n);box.append(el);};row("未分配帳期淨額",p.unallocated,"期初卡費、未指定繳款與對帳差額");for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1);row(m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期",b.remaining,(b.official!==null?(b.remaining<=0?"已結清／溢繳":"正式帳單待繳"):b.closed?"估算已出帳":"估算未出帳")+" · 已繳 "+formatMoney(b.paid)+(b.official!==null?" · 帳單與記帳差額 "+formatMoney(b.official-b.charges):""),b.closed?b.due:null);}const note=document.createElement("p");note.className="fund-note";note.textContent="正式帳單只供核對及繳款配對，不會自動增加負債或消費；若有差額請補登漏記或調整帳期。未指定繳款仍獨立列示。";box.append(note);}
+
+function cardSourceBreakdown(entries,opening,asOf,due,dueFor){
+ const groups=new Map();
+ for(const r of entries){
+ if(r.type!=="credit"||r.date<opening.date||r.date>asOf||dueFor(r.date)!==due)continue;
+ const month=r.budgetSource==="savings"?r.date.slice(0,7):r.fixedId&&r.month?r.month:r.date.slice(0,7);
+ const source=r.budgetSource==="savings"?"savings":"monthly",key=month+"|"+source;
+ const g=groups.get(key)||{month,source,amount:0,count:0};g.amount+=Number(r.amount)||0;g.count++;groups.set(key,g);
+ }
+ return [...groups.values()].sort((a,b)=>a.month.localeCompare(b.month)||a.source.localeCompare(b.source));
+}
+function paintCardSources(parent,b,asOf){
+ const groups=cardSourceBreakdown(accountEntries(),data.accountOpening,asOf,b.due,cardDue);
+ const details=document.createElement("details");details.className="card-source-details";
+ const heading=document.createElement("summary");heading.textContent="查看消費月份與預算來源";details.append(heading);
+ const line=(label,value)=>{const row=document.createElement("div");row.className="card-source-line";const a=document.createElement("span"),n=document.createElement("strong");a.textContent=label;n.textContent=formatMoney(value);row.append(a,n);details.append(row);};
+ for(const g of groups)line(g.month+" "+(g.source==="savings"?"個人存款（預算外）":"生活預算")+" · "+g.count+" 筆",g.amount);
+ line("已記錄刷卡合計",b.charges);
+ if(b.official!==null){line("正式帳單與記帳差額（來源未確認）",b.official-b.charges);line("正式帳單總額",b.official);}
+ line("已指定繳款",b.paid);line("帳期剩餘淨額",b.remaining);
+ const note=document.createElement("p");note.className="fund-note";note.textContent="來源為原始刷卡消費的預算歸屬；繳款不再次扣生活預算。部分繳款僅沖銷帳單總額，不推定已支付哪個月份。期初卡費及未指定帳期款項另列。";details.append(note);parent.append(details);
+}
+
+function renderCardManagement(){const box=document.getElementById("cardCycles");box.replaceChildren();const o=data.accountOpening;if(!o){box.textContent="設定期初餘額後即可查看帳期。";return;}const today=dateKey(new Date()),p=calculateCardPeriods(accountEntries(),o,today,cardDue),rows=billRows(today);const row=(label,amount,sub,due)=>{const el=document.createElement("div");el.className="account-period";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small"),n=document.createElement("strong");b.textContent=label;c.textContent=sub;n.textContent=formatMoney(amount);a.append(b,c);if(due){const button=document.createElement("button");button.type="button";button.className="text-link";button.textContent="確認正式帳單";button.onclick=()=>openStatement(due);a.append(button);}el.append(a,n);box.append(el);};row("未分配帳期淨額",p.unallocated,"期初卡費、未指定繳款與對帳差額");for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1);row(m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期",b.remaining,(b.official!==null?(b.remaining<=0?"已結清／溢繳":"正式帳單待繳"):b.closed?"估算已出帳":"估算未出帳")+" · 已繳 "+formatMoney(b.paid)+(b.official!==null?" · 帳單與記帳差額 "+formatMoney(b.official-b.charges):""),b.closed?b.due:null);paintCardSources(box,b,today);}const note=document.createElement("p");note.className="fund-note";note.textContent="正式帳單只供核對及繳款配對，不會自動增加負債或消費；若有差額請補登漏記或調整帳期。未指定繳款仍獨立列示。";box.append(note);}
 
 function fundTotals(){
  const o=data.accountOpening;if(!o)return null;
@@ -1412,7 +1435,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.5.1";
+const APP_VERSION="4.5.2";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
