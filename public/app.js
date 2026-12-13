@@ -155,9 +155,32 @@ function fundTotals(){
  switch(r.type){case "adjustment":if(["bank","debit","cash","credit"].includes(r.account))t[r.account]+=n;break;case "bank":t.bank-=n;break;case "debit":t.debit-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t[r.to||"bank"]+=n;break;case "transfer":if(["bank","debit","cash"].includes(r.from)&&["bank","debit","cash"].includes(r.to)){t[r.from]-=n;t[r.to]+=n;}break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t[r.from||"bank"]-=n;t.credit-=n;break;}
  }return t;
 }
+
+function creditReserveParts(periods,unallocated,closedFor){
+ let closed=0,open=0,unknown=Number(unallocated)||0;
+ for(const p of periods){const n=p.charges-p.paid;if(n<0)unknown+=n;else if(closedFor(p.due))closed+=n;else open+=n;}
+ return {closed,open,unknown,total:Math.max(0,closed+open+unknown)};
+}
+function renderNetOverview(t){
+ const set=(id,n)=>{document.getElementById(id).textContent=t?formatMoney(n):"未設定";};
+ const today=dateKey(new Date()),o=data.accountOpening;
+ const assets=t?t.bank+t.debit+t.cash:0,credit=t?Math.max(0,t.credit):0;
+ const p=o?calculateCardPeriods(accountEntries(),o,today,cardDue):{periods:[],unallocated:0};
+ const parts=creditReserveParts(p.periods,p.unallocated,due=>billClosingDate(due,o)<=today);
+ for(const [id,n] of [["homeNet",assets-credit],["homeGross",assets],["homeCreditReserve",credit],["fundGross",assets],["fundBilled",parts.closed],["fundUnbilled",parts.open],["fundUnallocated",parts.unknown]])set(id,n);
+ const status=document.getElementById("homeNetWarning"),warnings=[];
+ if(!t)warnings.push("請先設定期初餘額。");
+ if(t&&o.debit===undefined)warnings.push("中信期初餘額未設定，金額暫估。");
+ if(t&&t.bank+t.debit<credit)warnings.push("兩銀行卡費準備金不足 "+formatMoney(credit-t.bank-t.debit)+"。");
+ if(t&&t.credit<0)warnings.push("信用卡有溢繳或差額；未計入可用現金。");
+ if(t&&accountEntries().some(r=>r.date>=o.date&&r.date<=today&&r.type==="unknown")||(t&&(data.records||[]).some(r=>r.date>=o.date&&r.date<=today&&!["bank","cash","credit","debit"].includes(r.method))))warnings.push("有未分類支出，帳面資金可能高估。");
+ if(t&&billRows(today).some(b=>b.official!==null&&Math.abs(b.official-b.charges)>0.005))warnings.push("正式帳單有未核對差額，淨資金仍依帳本計算。");
+ status.textContent=warnings.join(" ");status.hidden=!warnings.length;
+}
+
 function renderFunds(){
  const t=fundTotals(),set=(id,n)=>document.getElementById(id).textContent=t?formatMoney(n):"未設定";
- set("fundNet",t?t.bank+t.debit+t.cash-t.credit:0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
+ renderNetOverview(t);set("fundNet",t?t.bank+t.debit+t.cash-Math.max(0,t.credit):0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
  const warning=document.getElementById("fundWarning");
  warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank+t.debit<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank-t.debit)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
  if(t&&data.accountOpening.debit===undefined){document.getElementById("fundDebit").textContent="待設定";warning.textContent+=" 中信期初餘額尚未設定，目前淨資金僅為暫估。";}
@@ -188,7 +211,7 @@ function renderSettlement(){
  for(const [label,n] of [["每月生活費預算",x.budget],["預算內支出（含活動）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["另用個人存款（不扣結餘）",-(x.outside||0)],["實際總消費",x.regular+(x.outside||0)+x.confirmed],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
  document.getElementById("settlementNet").textContent=formatMoney(x.net);
  document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
- document.getElementById("settlementNote").textContent="結餘僅計生活預算，個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
+ document.getElementById("settlementNote").textContent="結餘已扣除本月刷卡消費，勿再扣卡費；不等於銀行餘額。個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
  const btn=document.getElementById("settlementConfirm");btn.disabled=key>=now||x.pending>0||valid;btn.textContent=valid?"已確認結算":key>=now?"月底後開放結算":x.pending>0?"請先確認固定支出":"確認月底結算";
  const hist=document.getElementById("settlementHistory");hist.replaceChildren();let total=0,count=0;
  for(const [m,r] of Object.entries(data.monthSettlements||{}).sort((a,b)=>b[0].localeCompare(a[0]))){const ok=m<now&&r.signature===settlementSignature(settlementData(m));row(hist,m,ok?formatMoney(r.net):"待重新確認");if(ok){total+=Number(r.net)||0;count++;}}
@@ -533,6 +556,7 @@ function renderSummary(){
     document.getElementById("summarySpent").textContent = formatMoney(monthSpent);
     document.getElementById("summarySpentSub").textContent = `另用存款 ${formatMoney(outside)}｜含已確認訂閱的實際總消費 ${formatMoney(monthSpent+outside+(data.subscriptionCharges||[]).filter(r=>r.month===monthKey()).reduce((n,r)=>n+Number(r.amount||0),0))}`;
     document.getElementById("summarySavings").textContent = formatMoney(savings);
+    document.getElementById("homeBudgetBalance").textContent=formatMoney(settlementData(monthKey()).net);
 }
 
 function renderBudgetCenter(){
@@ -936,7 +960,7 @@ function renderSavings(){
 ========================================================= */
 
 const PAGE_MAP={
- home:["pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
+ home:["homeNetOverview","pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
  budget:["pageSectionHero","pageSectionToday","budgetTrendCard","pageSectionWeekList"],
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
@@ -1435,7 +1459,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.5.2";
+const APP_VERSION="4.6.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
