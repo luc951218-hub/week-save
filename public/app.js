@@ -161,6 +161,19 @@ function creditReserveParts(periods,unallocated,closedFor){
  for(const p of periods){const n=p.charges-p.paid;if(n<0)unknown+=n;else if(closedFor(p.due))closed+=n;else open+=n;}
  return {closed,open,unknown,total:Math.max(0,closed+open+unknown)};
 }
+
+function renderAccountingIssues(t,o,today){
+ const box=document.getElementById("homeAccountingIssues");box.replaceChildren();
+ if(!t)return;
+ const unknown=(data.records||[]).filter(r=>r.date>=o.date&&r.date<=today&&!["bank","cash","credit","debit"].includes(r.method)).sort((a,b)=>b.date.localeCompare(a.date));
+ const gaps=billRows(today).filter(b=>b.official!==null&&Math.abs(b.official-b.charges)>0.005);
+ if(!unknown.length&&!gaps.length)return;
+ const title=document.createElement("h3");title.className="account-issue-title";title.textContent="待處理帳務";box.append(title);
+ function item(label,sub,action){const b=document.createElement("button");b.type="button";b.className="account-issue-row";const left=document.createElement("span"),strong=document.createElement("strong"),small=document.createElement("small"),arrow=document.createElement("span");strong.textContent=label;small.textContent=sub;arrow.textContent="›";left.append(strong,small);b.append(left,arrow);b.onclick=action;box.append(b);}
+ if(unknown.length){const h=document.createElement("p");h.className="fund-note";h.textContent="未分類支出 "+unknown.length+" 筆，合計 "+formatMoney(unknown.reduce((n,r)=>n+(Number(r.amount)||0),0))+"。請確認實際付款方式；勿重複補登。";box.append(h);for(const r of unknown)item(r.name+" · "+formatMoney(r.amount),r.date+" · 指定付款帳戶",()=>editRecord(r.id));}
+ if(gaps.length){const h=document.createElement("p");h.className="fund-note";h.textContent="正式帳單與已記錄刷卡有差額。可能包含期初卡費或入帳跨期；不要為消除警告而重複記帳。";box.append(h);for(const b of gaps)item(cardDueLabel(b.due)+" · 差額 "+formatMoney(b.official-b.charges),"正式 "+formatMoney(b.official)+" ／ 已記錄 "+formatMoney(b.charges)+" · 點擊核對",()=>openStatement(b.due));}
+}
+
 function renderNetOverview(t){
  const set=(id,n)=>{document.getElementById(id).textContent=t?formatMoney(n):"未設定";};
  const today=dateKey(new Date()),o=data.accountOpening;
@@ -176,7 +189,7 @@ function renderNetOverview(t){
  if(t&&t.credit<0)warnings.push("信用卡有溢繳或差額；未計入可用現金。");
  if(t&&accountEntries().some(r=>r.date>=o.date&&r.date<=today&&r.type==="unknown")||(t&&(data.records||[]).some(r=>r.date>=o.date&&r.date<=today&&!["bank","cash","credit","debit"].includes(r.method))))warnings.push("有未分類支出，帳面資金可能高估。");
  if(t&&billRows(today).some(b=>b.official!==null&&Math.abs(b.official-b.charges)>0.005))warnings.push("正式帳單有未核對差額，淨資金仍依帳本計算。");
- status.textContent=warnings.join(" ");status.hidden=!warnings.length;
+ status.textContent=warnings.join(" ");status.hidden=!warnings.length;renderAccountingIssues(t,o,today);
 }
 
 function renderFunds(){
@@ -1483,7 +1496,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.6.2";
+const APP_VERSION="4.6.3";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
