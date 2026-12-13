@@ -20,8 +20,79 @@ if(!data){
 }
 if(!data.fixedExpenses) data.fixedExpenses = [];
 
-function saveData(){
+let cloudRevision = null, cloudDirty = false, cloudBusy = false, cloudConflict = false, cloudReady = false;
+const cloudMetaKey = "weeklyDiaryCloudMetaV3";
+try {
+    const meta=JSON.parse(localStorage.getItem(cloudMetaKey)||"null");
+    if(meta && Number.isSafeInteger(meta.revision)){cloudRevision=meta.revision;cloudDirty=!!meta.dirty;}
+} catch {}
+function persistLocal(){
     localStorage.setItem("weeklyDiaryData", JSON.stringify(data));
+    localStorage.setItem(cloudMetaKey, JSON.stringify({revision:cloudRevision,dirty:cloudDirty}));
+}
+function cloudStatus(message){
+    const el=document.getElementById("cloudSyncStatus");if(el)el.textContent=message;
+}
+function saveData(){
+    cloudDirty=true;persistLocal();
+    if(cloudReady&&!cloudConflict)syncCloud();
+    else cloudStatus("本機已保存，尚未同步");
+}
+function validDiary(d){
+    return d && typeof d==="object" && ["records","futureExpenses","savings","fixedExpenses"].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x==="object"&&/^[a-zA-Z0-9_-]{1,100}$/.test(String(x.id))));
+}
+async function syncCloud(){
+    if(cloudBusy||cloudConflict||!cloudReady||!cloudDirty)return;
+    cloudBusy=true;
+    let snapshot;
+    try{
+        snapshot=JSON.stringify(data);
+        cloudStatus("同步中…");
+        const r=await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision:cloudRevision,data:JSON.parse(snapshot)})});
+        if(r.status===409){cloudConflict=true;cloudStatus("版本衝突：本機資料保留，請先備份再載入雲端");return;}
+        if(r.status===401){cloudStatus("登入已失效，請重新登入；本機資料保留");return;}
+        if(!r.ok)throw Error("sync");
+        cloudRevision=(await r.json()).revision;
+        cloudDirty=JSON.stringify(data)!==snapshot;
+        persistLocal();
+        cloudStatus(cloudDirty?"尚有變更待同步":"已同步至雲端");
+    }catch{cloudStatus("同步未完成，本機資料保留；可重試");}
+    finally{cloudBusy=false;}
+    if(cloudDirty&&!cloudConflict&&snapshot!==JSON.stringify(data))syncCloud();
+}
+async function refreshCloud(force=false){
+    if(cloudBusy)return;
+    if(!force&&cloudReady&&cloudDirty){await syncCloud();return;}
+    cloudBusy=true;
+    try{
+        const r=await fetch("/api/data",{cache:"no-store"});
+        if(!r.ok)throw Error("load");
+        const remote=await r.json();
+        if(remote.data!==null&&!validDiary(remote.data))throw Error("invalid");
+        if(!force&&cloudDirty&&cloudRevision!==remote.revision){cloudConflict=true;cloudReady=true;cloudStatus("版本衝突：本機資料保留，請先備份再載入雲端");return;}
+        if(!force&&cloudRevision===null&&remote.data!==null&&["records","futureExpenses","savings","fixedExpenses"].some(k=>data[k]?.length)){
+            cloudConflict=true;cloudReady=true;cloudStatus("本機已有資料：請先備份，再選擇載入雲端");return;
+        }
+        if(force||!cloudDirty){
+            if(remote.data!==null)data=remote.data;
+            else if(force)data={records:[],futureExpenses:[],savings:[],fixedExpenses:[]};
+            cloudRevision=remote.revision;cloudDirty=false;cloudConflict=false;
+        }
+        cloudReady=true;persistLocal();render();
+        cloudStatus(cloudDirty?"本機變更待同步":remote.data===null?"雲端尚無資料，可匯入備份或新增記帳":"已與雲端同步");
+    }catch{cloudStatus("無法讀取雲端，本機資料保留");}
+    finally{cloudBusy=false;}
+    if(cloudReady&&cloudDirty&&!cloudConflict)syncCloud();
+}
+async function loadCloudExplicit(){
+    if(!confirm("將下載雲端版本並取代本機資料。請確認已下載本機備份，是否繼續？"))return;
+    await refreshCloud(true);
+}
+async function logoutCloud(){
+    if(cloudDirty||cloudBusy){alert("仍有本機變更未同步，請先同步或備份。");return;}
+    const r=await fetch("/api/auth/logout",{method:"POST",redirect:"manual"});
+    if(r.type==="opaqueredirect"||r.ok){localStorage.removeItem("weeklyDiaryData");localStorage.removeItem(cloudMetaKey);location.replace("/");}
+    else alert("登出失敗");
 }
 
 /* =========================================================
@@ -511,7 +582,7 @@ function renderCalendar(){
 
         const ai = getAIAdviceForDay(day);
         if(ai){
-            eventsHTML += `<div class="calendar-ai ${ai.cls}">${ai.text}</div>`;
+            eventsHTML += `<div class="calendar-ai ${ai.cls}">${escapeHTML(ai.text)}</div>`;
         }
 
         div.innerHTML = `
@@ -689,7 +760,7 @@ function renderSavings(){
    分頁切換控制
 ========================================================= */
 function activateTab(page){
-    currentTab = page;
+    if(page!=="record")currentTab = page;
     const pageMap = {
         home: [
             "pageSectionSummary",
@@ -1014,7 +1085,8 @@ function restoreData(event){
     reader.onload = function(e){
         try{
             const backup = JSON.parse(e.target.result);
-            if(!backup.data){
+            if(backup.data && !backup.data.fixedExpenses) backup.data.fixedExpenses=[];
+            if(!validDiary(backup.data)){
                 alert("這不是有效的週週記備份檔");
                 return;
             }
@@ -1076,4 +1148,14 @@ document.querySelectorAll(".modal").forEach(modal => {
 render();
 
 // 每分鐘自動對齊時間狀態
-setInterval(render, 60000);
+setInterval(()=>{if(!document.querySelector(".modal.show"))render();},60000);
+const cloudPanel=document.createElement("div");
+cloudPanel.style.cssText="margin:0 0 16px;padding:12px;background:#fff;border-radius:12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
+cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status">連線中…</span><button class="small-btn" type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" type="button" onclick="logoutCloud()">登出</button>';
+document.querySelector(".header").after(cloudPanel);
+if(location.hostname==="week-save.luc951218.workers.dev"){
+    refreshCloud();
+    window.addEventListener("online",()=>refreshCloud());
+    setInterval(()=>{if(!document.querySelector(".modal.show")&&!document.hidden&&!cloudConflict)refreshCloud();},45000);
+}else{cloudPanel.remove();}
+
