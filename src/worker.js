@@ -28,13 +28,13 @@ export default {async fetch(req,env){
       const state=random(), verifier=random();
       const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier)));
       const challenge=btoa(String.fromCharCode(...digest)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
-      const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:"code",scope:"openid email",state,code_challenge:challenge,code_challenge_method:"S256",prompt:"select_account"});
+      const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID.trim(),redirect_uri:CALLBACK,response_type:"code",scope:"openid email",state,code_challenge:challenge,code_challenge_method:"S256",prompt:"select_account"});
       return redirect("https://accounts.google.com/o/oauth2/v2/auth?"+q,[cookie("__Host-week_state",state,600),cookie("__Host-week_pkce",verifier,600)]);
     }
     if(p==="/api/auth/callback" && req.method==="GET"){
       const state=getCookie(req,"__Host-week_state"),verifier=getCookie(req,"__Host-week_pkce"),code=url.searchParams.get("code");
       if(!state||!verifier||!code||state!==url.searchParams.get("state"))return loginPage("登入驗證失敗，請重新登入。");
-      const t=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET,redirect_uri:CALLBACK,grant_type:"authorization_code",code_verifier:verifier})});
+      const t=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID.trim(),client_secret:env.GOOGLE_CLIENT_SECRET.trim(),redirect_uri:CALLBACK,grant_type:"authorization_code",code_verifier:verifier})});
       if(!t.ok){
         const failure=await t.json().catch(()=>({}));
         const known={invalid_client:"用戶端 ID 或密鑰不符（invalid_client）",invalid_grant:"授權碼已失效、已使用或重新導向設定不符（invalid_grant）",redirect_uri_mismatch:"重新導向 URI 不符（redirect_uri_mismatch）",unauthorized_client:"OAuth 用戶端未獲授權（unauthorized_client）",invalid_request:"授權請求格式錯誤（invalid_request）",deleted_client:"OAuth 用戶端已刪除（deleted_client）"};
