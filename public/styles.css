@@ -1121,3 +1121,13 @@ body{width:100%;min-width:0}
 .settlement-total{margin-top:12px;padding:14px;border-radius:12px;background:#eaf4ff;color:#005bbd}
 #pageSectionSettlement{scroll-margin-top:12px}
 @media(max-width:600px){.fund-grid>div{padding:10px}.fund-grid strong{font-size:18px}.fund-grid .fund-main strong,.settlement-total strong{font-size:27px}}
+
+/* Compact iPhone transaction chooser */
+.transaction-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.transaction-choice{min-width:0;min-height:116px;padding:14px 8px;border:1px solid var(--border);border-radius:14px;background:#fff;color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center}
+.transaction-choice svg{width:27px;height:27px;color:var(--primary)}
+.transaction-choice strong{font-size:15px;overflow-wrap:anywhere}
+.transaction-choice small{font-size:12px;color:var(--sub);line-height:1.4;overflow-wrap:anywhere}
+.transaction-choice:active{background:var(--primary-light);border-color:var(--primary)}
+.transaction-choice:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#movementImpact{margin:0 0 14px}
