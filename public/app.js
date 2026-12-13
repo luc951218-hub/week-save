@@ -2,6 +2,58 @@
 /* =========================================================
    核心全域變數與資料初始化
 ========================================================= */
+
+/* Confirmed account movements, separate from budget expenses */
+function paymentLabel(method){return ({unknown:"未分類",credit:data.accountOpening?.creditName||"信用卡",bank:data.accountOpening?.bankName||"銀行帳戶",cash:"現金"})[method]||"未分類";}
+function fixedForMonth(key=monthKey()){return (data.fixedExpenses||[]).filter(x=>(!x.startMonth||x.startMonth<=key)&&(!x.endMonth||key<x.endMonth));}
+function fixedChargeDate(item,key){const [y,m]=key.split("-").map(Number);return dateKey(new Date(y,m-1,Math.min(new Date(y,m,0).getDate(),Math.max(1,Number(item.payDay)||1))));}
+function cardDue(date){const [y,m,d]=date.split("-").map(Number),o=data.accountOpening;if(!o)return "";const cutoff=o.cutoff||12;return dateKey(new Date(y,m+(d>cutoff?1:0),o.payDay||1));}
+function validActualDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&dateKey(parseDate(date))===date&&date<=dateKey(new Date());}
+function accountEntries(){return [...(data.records||[]).filter(r=>["bank","cash","credit"].includes(r.method)).map(r=>({...r,type:r.method})),...(data.subscriptionCharges||[]).map(r=>({...r,type:r.method})),...(data.accountMovements||[])];}
+function setOpeningBalances(){
+ const old=data.accountOpening;
+ if(old&&!confirm("重新設定會依新期初重算帳戶，但不刪除交易。確定？"))return;
+ const result={};
+ for(const [k,label,def] of [["bankName","銀行帳戶名稱","銀行帳戶"],["creditName","信用卡名稱","信用卡"],["date","期初日期（當日交易前的餘額）YYYY-MM-DD",dateKey(new Date())]]){
+ const v=prompt(label,old?.[k]||def);if(v===null)return;if(!v.trim()){alert("請填寫資料");return;}result[k]=v.trim();}
+ if(!validActualDate(result.date)){alert("日期無效");return;}
+ for(const [k,label,def,max] of [["cutoff","每月結帳日",12,28],["payDay","次月繳款日",1,28],["bank","銀行餘額（元）",0,Infinity],["cash","現金餘額（元）",0,Infinity],["credit","未清償卡費含未出帳（元）",0,Infinity]]){
+ const v=prompt(label,String(old?.[k]??def));if(v===null)return;const n=Number(v);if(!v.trim()||!Number.isFinite(n)||n<0||n>max||(max===28&&(!Number.isInteger(n)||n<1))){alert("金額或日期無效");return;}result[k]=n;}
+ data.accountOpening=result;saveData();render();
+}
+function openAccountMovement(){document.getElementById("movementDate").value=dateKey(new Date());document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");}
+function saveAccountMovement(){
+ const date=document.getElementById("movementDate").value,type=document.getElementById("movementType").value,amount=Number(document.getElementById("movementAmount").value),note=document.getElementById("movementNote").value.trim();
+ if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0){alert("請輸入有效日期及金額");return;}
+ (data.accountMovements??=[]).push({id:crypto.randomUUID(),date,type,amount,note});saveData();closeModal("accountModal");render();
+}
+function deleteMovement(id){if(!confirm("刪除這筆帳戶流水？"))return;data.accountMovements=(data.accountMovements||[]).filter(x=>x.id!==id);saveData();render();}
+function confirmFixedCharge(id){
+ const item=fixedForMonth().find(x=>x.id===id);if(!item)return;
+ const key=monthKey(),list=data.subscriptionCharges||[],existing=list.find(x=>x.fixedId===id&&x.month===key);
+ if(existing){if(!confirm("取消已確認扣款？本月預留不變。"))return;data.subscriptionCharges=list.filter(x=>x.id!==existing.id);}
+ else{
+ const date=prompt("實際刷卡／扣款日期",fixedChargeDate(item,key));if(date===null)return;
+ if(!validActualDate(date)||date.slice(0,7)!==key){alert("請輸入本月已發生的日期");return;}
+ let method=item.method;if(!["credit","bank","cash"].includes(method)){method=prompt("付款方式：credit 信用卡、bank 銀行、cash 現金","credit");if(!["credit","bank","cash"].includes(method))return;}
+ data.subscriptionCharges=[...list,{id:crypto.randomUUID(),fixedId:id,month:key,date,name:item.name,amount:Number(item.amount),method}];}
+ saveData();render();
+}
+function renderAccounts(){
+ const o=data.accountOpening,today=dateKey(new Date()),entries=accountEntries().filter(r=>r.date<=today),totals={bank:0,cash:0,credit:0};
+ if(o){for(const k of Object.keys(totals))totals[k]=Number(o[k])||0;for(const r of entries.filter(x=>x.date>=o.date)){const n=Number(r.amount)||0;
+ if(r.type==="bank")totals.bank-=n;if(r.type==="cash")totals.cash-=n;if(r.type==="credit")totals.credit+=n;if(r.type==="income")totals.bank+=n;
+ if(r.type==="withdraw"){totals.bank-=n;totals.cash+=n;}if(r.type==="deposit"){totals.bank+=n;totals.cash-=n;}if(r.type==="payment"){totals.bank-=n;totals.credit-=n;}}}
+ const put=(box,str,action)=>{const row=document.createElement("div");row.className="saving-item";const span=document.createElement("span");span.textContent=str;row.append(span);if(action){const b=document.createElement("button");b.className="small-btn delete";b.textContent="×";b.onclick=action;row.append(b);}box.append(row);};
+ const balances=document.getElementById("accountBalances");balances.replaceChildren();
+ for(const [k,label] of [["bank",paymentLabel("bank")],["cash","現金"],["credit",paymentLabel("credit")+" 未清償"]])put(balances,label+"："+(o?formatMoney(totals[k]):"未設定"));
+ const cycles=document.getElementById("cardCycles");cycles.replaceChildren();if(o){const amounts={};for(const r of entries.filter(x=>x.type==="credit")){const due=cardDue(r.date);amounts[due]=(amounts[due]||0)+Number(r.amount||0);}put(cycles,"每月 "+o.cutoff+" 日結帳，次月 "+o.payDay+" 日繳款（估算）");for(const [due,n] of Object.entries(amounts).sort((a,b)=>b[0].localeCompare(a[0])))put(cycles,due+" 帳期已記錄刷卡："+formatMoney(n));}
+ put(cycles,"帳期金額不代表未繳帳單；期初卡費未分期，實際以銀行帳單為準。繳款請記帳戶流水。");
+ const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費"};
+ for(const r of (data.accountMovements||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)))put(mov,r.date+" · "+(names[r.type]||"流水")+" · "+formatMoney(r.amount)+(r.note?" · "+r.note:""),()=>deleteMovement(r.id));
+ for(const id of ["recordMethod","fixedMethod"]){const sel=document.getElementById(id);for(const opt of sel.options)opt.textContent=paymentLabel(opt.value);}
+}
+
 const DEFAULT_MONTHLY_BUDGET=15000, DEFAULT_RESERVE=1000;
 function budgetSettings(){const x=data.monthBudgets?.[monthKey()];return {budget:Number.isSafeInteger(x?.budget)&&x.budget>=0?x.budget:DEFAULT_MONTHLY_BUDGET,reserve:Number.isSafeInteger(x?.reserve)&&x.reserve>=0?x.reserve:DEFAULT_RESERVE};}
 function manualSavings(){return (data.savings||[]).filter(s=>s.month===monthKey()).reduce((sum,s)=>sum+Math.max(0,Number(s.amount)||0),0);}
@@ -153,7 +205,7 @@ function getWeekByDate(date){const k=dateKey(date);return getWeeks().find(w=>k>=
    固定支出 (Fixed Expenses) 相關計算
 ========================================================= */
 function getTotalFixedExpenses(){
-    return (data.fixedExpenses || []).reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    return fixedForMonth().reduce((sum, item) => sum + Number(item.amount || 0), 0);
 }
 
 function getNetMonthlyBudget(){const x=budgetSettings();return Math.max(0,x.budget-getTotalFixedExpenses()-x.reserve-manualSavings());}
@@ -469,7 +521,7 @@ function renderCalendar(){
         const dailyAllowance = freeDailyAllowanceWithFuture(day);
 
         const futureItems = getFutureForMonth().filter(item => item.date === key);
-        const fixedItems = (data.fixedExpenses || []).filter(item => Number(item.payDay) === day.getDate());
+        const fixedItems = fixedForMonth().filter(item => fixedChargeDate(item,monthKey())===dateKey(day));
 
         const div = document.createElement("div");
         div.className = "calendar-day" + (key === todayKey ? " today" : "");
@@ -500,7 +552,7 @@ function renderCalendar(){
 function renderFixedExpenses(){
     const container = document.getElementById("fixedList");
     container.innerHTML = "";
-    const list = data.fixedExpenses || [];
+    const list = fixedForMonth();
 
     if(list.length === 0){
         container.innerHTML = `<div class="empty">目前無固定支出與訂閱</div>`;
@@ -513,11 +565,11 @@ function renderFixedExpenses(){
         div.innerHTML = `
             <div>
                 <div class="saving-name">${escapeHTML(item.name)}</div>
-                <div style="font-size:11px;color:#6e6e73">每月 ${item.payDay || 1} 號自動扣除</div>
+                <div style="font-size:11px;color:#6e6e73">每月1日預留 · ${item.payDay || 1} 號續訂 · ${escapeHTML(paymentLabel(item.method))}</div>
             </div>
             <div style="display:flex;align-items:center;gap:9px">
                 <div class="fixed-amount">-${formatMoney(item.amount)}</div>
-                <button class="small-btn delete" onclick="deleteFixed('${item.id}')">×</button>
+                <button class="small-btn" onclick="confirmFixedCharge('${item.id}')">${(data.subscriptionCharges||[]).some(x=>x.fixedId===item.id&&x.month===monthKey())?"取消確認":"確認扣款"}</button><button class="small-btn delete" onclick="deleteFixed('${item.id}')">停用</button>
             </div>
         `;
         container.appendChild(div);
@@ -610,13 +662,13 @@ function renderRecords(){
         return;
     }
 
-    records.slice(0, 15).forEach(record => {
+    records.forEach(record => {
         const div = document.createElement("div");
         div.className = "record-item";
         div.innerHTML = `
             <div class="record-left">
                 <div class="record-title">${escapeHTML(record.name)}</div>
-                <div class="record-date">${record.date} ${record.note ? " · " + escapeHTML(record.note) : ""}</div>
+                <div class="record-date">${escapeHTML(record.date)} · ${escapeHTML(paymentLabel(record.method))} ${record.note ? " · " + escapeHTML(record.note) : ""}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="record-amount">-${formatMoney(record.amount)}</div>
@@ -668,7 +720,7 @@ function activateTab(page){
             "pageSectionSummary",
             "pageSectionHero",
             "pageSectionToday",
-            "pageSectionRecords"
+            "pageSectionRecords", "pageSectionAccounts"
         ],
         budget: [
             "pageSectionHero",
@@ -697,7 +749,7 @@ function activateTab(page){
         "pageSectionFuture",
         "pageSectionSavings",
         "pageSectionRecords",
-        "pageSectionSettings"
+        "pageSectionSettings", "pageSectionAccounts"
     ];
 
     if(page === "record"){
@@ -731,6 +783,7 @@ function openRecordModal(){
     document.getElementById("recordName").value = "";
     document.getElementById("recordAmount").value = "";
     document.getElementById("recordNote").value = "";
+    document.getElementById("recordMethod").value="unknown";
     document.getElementById("recordModal").classList.add("show");
 }
 
@@ -745,7 +798,7 @@ function saveRecord(){
         return;
     }
 
-    data.records.push({ id: Date.now().toString(), date, name, amount, note });
+    data.records.push({ id: crypto.randomUUID(), date, name, amount, note, method:document.getElementById("recordMethod").value });
     saveData();
     closeModal("recordModal");
     render();
@@ -762,6 +815,7 @@ function openFixedModal(){
     document.getElementById("fixedName").value = "";
     document.getElementById("fixedAmount").value = "";
     document.getElementById("fixedPayDay").value = "1";
+    document.getElementById("fixedMethod").value="credit";document.getElementById("fixedStart").value=monthKey();
     document.getElementById("fixedModal").classList.add("show");
 }
 
@@ -779,7 +833,7 @@ function saveFixed(){
         id: Date.now().toString(),
         name,
         amount,
-        payDay: Math.min(31, Math.max(1, payDay))
+        payDay: Math.min(31, Math.max(1, payDay)), method:document.getElementById("fixedMethod").value, startMonth:document.getElementById("fixedStart").value||monthKey()
     });
 
     saveData();
@@ -788,8 +842,9 @@ function saveFixed(){
 }
 
 function deleteFixed(id){
-    if(!confirm("確定要刪除這項固定支出嗎？")) return;
-    data.fixedExpenses = data.fixedExpenses.filter(x => x.id !== id);
+    const item=data.fixedExpenses.find(x=>x.id===id);if(!item)return;
+    const next=new Date(currentMonth.getFullYear(),currentMonth.getMonth()+1,1);const end=dateKey(next).slice(0,7);
+    if(!confirm("從 "+end+" 起停止預留？本月及歷史資料保留。"))return;item.endMonth=end;
     saveData();
     render();
 }
@@ -1021,6 +1076,7 @@ function escapeAttribute(str){ return escapeHTML(str); }
 ========================================================= */
 function render(){
     renderHeader();
+    renderAccounts();
     renderBudgetSettings();
     renderSummary();
     renderBudgetCenter();
@@ -1064,7 +1120,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.1.0";
+const APP_VERSION="3.2.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
