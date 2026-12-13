@@ -11,7 +11,7 @@ function cardDue(date){const [y,m,d]=date.split("-").map(Number),o=data.accountO
 function validActualDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&dateKey(parseDate(date))===date&&date<=dateKey(new Date());}
 function accountEntries(){return [...(data.records||[]).filter(r=>["bank","cash","credit","debit"].includes(r.method)).map(r=>({...r,type:r.method})),...(data.subscriptionCharges||[]).map(r=>({...r,type:r.method})),...(data.accountMovements||[])];}
 
-const FEATURE_HELP={"pageSectionFunds":["資金總覽","這裡是你所有錢與卡費的總覽。淨資金＝彰銀＋中信銀行＋現金－尚未繳的信用卡費。","例如銀行有 10,000 元，欠卡費 3,000 元，淨資金就是 7,000 元。卡費準備金只是帳本內的預留，不是真的把錢轉走。"],"pageSectionBudgetPanel":["預算重算","每月先設定生活費及預備金，再扣固定訂閱、手動存款與未來支出預留，剩下的錢按天數分配。","例如 15,000 元先保留 1,000 元預備金與 500 元訂閱，才分配生活費。改金額後按儲存並重算。"],"pageSectionToday":["今天的預算","顯示今天建議還能花多少。依本週剩餘預算和天數計算，不代表銀行餘額。","今天買午餐，就從記帳選日常支出，輸入金額及付款方式。"],"pageSectionWeekList":["每週預算","每週日開始、週六結束；跨月只算當月天數。週結束後，剩餘金額列為預計存款。","本週超支會壓縮後續週預算，不會再多給一筆生活費。"],"pageSectionCalendar":["當月日曆","藍色金額為建議每日預算，紅色為一般支出；其他標記顯示訂閱或未來支出。","訂閱標記是預計續訂日，不等於信用卡繳款日。"],"pageSectionFixed":["固定支出／訂閱","每月固定會花的錢，例如音樂、雲端及會員訂閱。每月1日就從生活預算預留，不等實際扣款。","看到銀行或信用卡扣款後，按確認扣款，避免再記一筆一般支出。停用會從選取月份的次月停止預留。"],"pageSectionFuture":["未來支出","先規劃還沒發生的花費，例如旅行。系統會預留預計金額，降低可花的生活費。","實際花錢仍須記帳。記帳時選擇對應規劃，完成後可釋回未使用預留。"],"pageSectionSavings":["預計存款","已結束週的剩餘加上手動規劃存款。只是預算上的結餘或用途，不會自動轉入銀行。","真正的月結餘請看每月結算；不要把這裡再加到銀行餘額。"],"pageSectionRecords":["最近記帳","查看所選月份的日常支出，按叉號可刪除誤記。","提款、跨行轉帳和繳卡費不在這裡，請到帳戶流水查看。"],"pageSectionAccounts":["我的帳戶","第一次使用先設定期初餘額，就是開始記帳時原本有多少存款、現金和未繳卡費。這不是要再存入一筆錢。","日期是當日交易之前的餘額；如果填的是今天目前餘額，今天已反映在餘額中的交易不可再納入。點各帳戶可修正原期初金額。中信簽帳卡直接扣中信銀行，信用卡則增加待繳卡費。"],"pageSectionSettlement":["每月結算","從當月生活費預算扣掉一般支出、已確認訂閱及尚未確認的固定預留，算出預估結餘。","次月繳卡費不是新消費。月底核對帳目與固定支出後再確認；歷月結餘不等於銀行存款。"],"pageSectionSettings":["備份與設定","可下載 JSON 備份，還原時會取代目前帳本。自訂支出項目可在此管理。","移除支出項目不會刪除歷史記帳。還原前請先備份現有資料。"],"recordModal":["日常支出","選擇支出項目、金額、日期與付款方式。自訂項目可以新增後重複使用。","現金扣現金錢包；簽帳卡扣銀行；信用卡增加負債。三者都只扣一次生活預算。"],"fixedModal":["新增訂閱","輸入名稱、每月金額、續訂日、付款方式與生效月份。","續訂日是商家刷卡或扣款的日期，不是信用卡帳單繳款日。"],"futureModal":["規劃未來支出","填入預計日期、總金額或各項明細，系統會先保留預算。","這不是實際付款。真正消費時仍須新增日常支出。"],"savingModal":["新增預計存款","設定一筆打算留下的錢，會降低可分配生活費。","不會真的從銀行扣款，也不代表已完成轉帳。"],"transactionChooser":["選擇交易","花錢買東西選日常支出；收到生活費選收入入帳；自己的錢在帳戶間移動選資金轉移；付信用卡帳單選信用卡繳款。","只有日常支出會扣生活預算。"],"accountModal":["帳戶流水","收入是資產增加；資金轉移只是在自己的帳戶間搬錢；信用卡繳款同時減少銀行餘額和卡費負債。","例如彰銀轉中信 2,000 元，不算消費。等刷中信簽帳卡才記日常支出。跨行手續費另外記支出。"],"openingModal":["期初餘額設定","請填同一個起算日、當天所有交易發生前的實際金額。信用卡請填全部未清償金額（含未出帳）。","如果用現在的銀行餘額當起點，就不要再把已包含在餘額中的交易算一次。若已有當日交易，請先核對起算日與金額。"]};
+const FEATURE_HELP={"pageSectionFunds":["資金總覽","這裡是你所有錢與卡費的總覽。淨資金＝彰銀＋中信銀行＋現金－尚未繳的信用卡費。","例如銀行有 10,000 元，欠卡費 3,000 元，淨資金就是 7,000 元。卡費準備金只是帳本內的預留，不是真的把錢轉走。"],"pageSectionBudgetPanel":["預算重算","每月先設定生活費及預備金，再扣固定訂閱、手動存款與未來支出預留，剩下的錢按天數分配。","例如 15,000 元先保留 1,000 元預備金與 500 元訂閱，才分配生活費。改金額後按儲存並重算。"],"pageSectionToday":["今天的預算","顯示今天建議還能花多少。依本週剩餘預算和天數計算，不代表銀行餘額。","今天買午餐，就從記帳選日常支出，輸入金額及付款方式。"],"pageSectionWeekList":["每週預算","每週日開始、週六結束；跨月只算當月天數。週結束後，剩餘金額列為預計存款。","本週超支會壓縮後續週預算，不會再多給一筆生活費。"],"pageSectionCalendar":["當月日曆","藍色金額為建議每日預算，紅色為一般支出；其他標記顯示訂閱或未來支出。","訂閱標記是預計續訂日，不等於信用卡繳款日。"],"pageSectionFixed":["固定支出／訂閱","每月固定會花的錢，例如音樂、雲端及會員訂閱。每月1日就從生活預算預留，不等實際扣款。","看到銀行或信用卡扣款後，按確認扣款，避免再記一筆一般支出。停用會從選取月份的次月停止預留。"],"pageSectionFuture":["未來支出","先規劃還沒發生的花費，例如旅行。系統會預留預計金額，降低可花的生活費。","實際花錢仍須記帳。記帳時選擇對應規劃，完成後可釋回未使用預留。"],"pageSectionSavings":["預計存款","已結束週的剩餘加上手動規劃存款。只是預算上的結餘或用途，不會自動轉入銀行。","真正的月結餘請看每月結算；不要把這裡再加到銀行餘額。"],"pageSectionRecords":["最近記帳","查看所選月份的日常支出，按叉號可刪除誤記。","提款、跨行轉帳和繳卡費不在這裡，請到帳戶流水查看。"],"pageSectionAccounts":["我的帳戶","第一次使用先設定期初餘額，就是開始記帳時原本有多少存款、現金和未繳卡費。這不是要再存入一筆錢。","日期是當日交易之前的餘額；如果填的是今天目前餘額，今天已反映在餘額中的交易不可再納入。點各帳戶可修正原期初金額。中信簽帳卡直接扣中信銀行，信用卡則增加待繳卡費。"],"pageSectionSettlement":["每月結算","從當月生活費預算扣掉一般支出、已確認訂閱及尚未確認的固定預留，算出預估結餘。","次月繳卡費不是新消費。月底核對帳目與固定支出後再確認；歷月結餘不等於銀行存款。"],"pageSectionSettings":["備份與設定","可下載 JSON 備份，還原時會取代目前帳本。自訂支出項目可在此管理。","移除支出項目不會刪除歷史記帳。還原前請先備份現有資料。"],"recordModal":["日常支出","選擇支出項目、金額、日期與付款方式。自訂項目可以新增後重複使用。","現金扣現金錢包；簽帳卡扣銀行；信用卡增加負債。選擇個人存款時只影響實際資金，不扣生活預算。"],"fixedModal":["新增訂閱","輸入名稱、每月金額、續訂日、付款方式與生效月份。","續訂日是商家刷卡或扣款的日期，不是信用卡帳單繳款日。"],"futureModal":["規劃未來支出","填入預計日期、總金額或各項明細，系統會先保留預算。","這不是實際付款。真正消費時仍須新增日常支出。"],"savingModal":["新增預計存款","設定一筆打算留下的錢，會降低可分配生活費。","不會真的從銀行扣款，也不代表已完成轉帳。"],"transactionChooser":["選擇交易","花錢買東西選日常支出；收到生活費選收入入帳；自己的錢在帳戶間移動選資金轉移；付信用卡帳單選信用卡繳款。","支出可選生活預算或個人存款；資金轉移及繳款都不算消費。"],"accountModal":["帳戶流水","收入是資產增加；資金轉移只是在自己的帳戶間搬錢；信用卡繳款同時減少銀行餘額和卡費負債。","例如彰銀轉中信 2,000 元，不算消費。等刷中信簽帳卡才記日常支出。跨行手續費另外記支出。"],"openingModal":["期初餘額設定","請填同一個起算日、當天所有交易發生前的實際金額。信用卡請填全部未清償金額（含未出帳）。","如果用現在的銀行餘額當起點，就不要再把已包含在餘額中的交易算一次。若已有當日交易，請先核對起算日與金額。"]};
 const INFO_ICON="<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v6m0-10h.01\"/></svg>";
 const ACCOUNT_ICON_PATHS={"bank":"<path d=\"m3 9 9-6 9 6H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 21h18M4 18h16\"/>","cash":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M21 10h-6a3 3 0 0 0 0 6h6m-6-3h.01\"/>","credit":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h4\"/>"};
 function openFeatureHelp(key){
@@ -106,11 +106,11 @@ function settlementData(key){
  const x=data.monthBudgets?.[key],budget=Number.isSafeInteger(x?.budget)&&x.budget>=0?x.budget:DEFAULT_MONTHLY_BUDGET;
  const records=(data.records||[]).filter(r=>String(r.date).slice(0,7)===key),charges=(data.subscriptionCharges||[]).filter(r=>r.month===key);
  const fixed=fixedForMonth(key),ids=new Set(charges.map(r=>r.fixedId));
- const regular=records.reduce((n,r)=>n+(Number(r.amount)||0),0),confirmed=charges.reduce((n,r)=>n+(Number(r.amount)||0),0);
+ const regular=budgetExpenseTotal(records),outside=savingsExpenseTotal(records),confirmed=charges.reduce((n,r)=>n+(Number(r.amount)||0),0);
  const pending=fixed.filter(r=>!ids.has(r.id)).reduce((n,r)=>n+(Number(r.amount)||0),0);
  const credit=[...records,...charges].filter(r=>r.method==="credit").reduce((n,r)=>n+(Number(r.amount)||0),0);
  const unknown=records.filter(r=>!["bank","cash","credit","debit"].includes(r.method)).length;
- return {budget,regular,confirmed,pending,credit,unknown,net:budget-regular-confirmed-pending};
+ return {budget,regular,confirmed,pending,credit,unknown,net:budget-regular-confirmed-pending,...(outside?{outside}: {})};
 }
 function settlementSignature(x){return JSON.stringify(x);}
 function confirmSettlement(){
@@ -124,10 +124,10 @@ function renderSettlement(){
  const key=monthKey(),x=settlementData(key),now=dateKey(new Date()).slice(0,7),saved=data.monthSettlements?.[key],valid=saved?.signature===settlementSignature(x),box=document.getElementById("settlementRows");
  const row=(parent,label,value)=>{const div=document.createElement("div");div.className="settlement-row";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;div.append(a,b);parent.append(div);};
  box.replaceChildren();document.getElementById("settlementMonth").textContent=key+" · 依消費月份計算";
- for(const [label,n] of [["每月生活費預算",x.budget],["一般支出（含刷卡）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
+ for(const [label,n] of [["每月生活費預算",x.budget],["預算內支出（含活動）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["另用個人存款（不扣結餘）",-(x.outside||0)],["實際總消費",x.regular+(x.outside||0)+x.confirmed],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
  document.getElementById("settlementNet").textContent=formatMoney(x.net);
  document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
- document.getElementById("settlementNote").textContent="含未動用預備金；繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
+ document.getElementById("settlementNote").textContent="結餘僅計生活預算，個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
  const btn=document.getElementById("settlementConfirm");btn.disabled=key>=now||x.pending>0||valid;btn.textContent=valid?"已確認結算":key>=now?"月底後開放結算":x.pending>0?"請先確認固定支出":"確認月底結算";
  const hist=document.getElementById("settlementHistory");hist.replaceChildren();let total=0,count=0;
  for(const [m,r] of Object.entries(data.monthSettlements||{}).sort((a,b)=>b[0].localeCompare(a[0]))){const ok=m<now&&r.signature===settlementSignature(settlementData(m));row(hist,m,ok?formatMoney(r.net):"待重新確認");if(ok){total+=Number(r.net)||0;count++;}}
@@ -361,9 +361,13 @@ function getFutureForMonth(){
     return (data.futureExpenses || []).filter(item => String(item.date || "").startsWith(key));
 }
 
-function linkedFuture(r){return (data.futureExpenses||[]).find(x=>x.id===r.futureId&&String(x.date).slice(0,7)===String(r.date).slice(0,7));}
-function ordinarySpentOnDate(date){const k=typeof date==="string"?date:dateKey(date);return (data.records||[]).filter(r=>r.date===k&&!linkedFuture(r)).reduce((n,r)=>n+Number(r.amount||0),0);}
-function v2FutureSpentForItem(item){return (data.records||[]).filter(r=>r.futureId===item.id&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
+function isSavingsSpend(r){return r.budgetSource==="savings";}
+function budgetExpenseTotal(records){return records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+(Number(r.amount)||0),0);}
+function savingsExpenseTotal(records){return records.filter(isSavingsSpend).reduce((n,r)=>n+(Number(r.amount)||0),0);}
+function updateRecordBudgetSource(){const outside=document.getElementById("recordBudgetSource").value==="savings",group=document.getElementById("recordFutureGroup"),select=document.getElementById("recordFutureId");group.hidden=outside;select.disabled=outside;if(outside)select.value="";document.getElementById("recordSourceHint").textContent=outside?"只扣實際付款帳戶，不扣生活預算，也不沖銷活動。":"計入每月生活預算；如有活動規劃，儲存時可確認沖銷。";}
+function linkedFuture(r){if(isSavingsSpend(r))return undefined;return (data.futureExpenses||[]).find(x=>x.id===r.futureId&&String(x.date).slice(0,7)===String(r.date).slice(0,7));}
+function ordinarySpentOnDate(date){const k=typeof date==="string"?date:dateKey(date);return (data.records||[]).filter(r=>r.date===k&&!isSavingsSpend(r)&&!linkedFuture(r)).reduce((n,r)=>n+Number(r.amount||0),0);}
+function v2FutureSpentForItem(item){return (data.records||[]).filter(r=>!isSavingsSpend(r)&&r.futureId===item.id&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
 function futureRemainingForItem(item){return item.closed?0:Math.max(0,Number(item.total||0)-v2FutureSpentForItem(item));}
 function getFutureReservedTotal(){return getFutureForMonth().reduce((n,x)=>n+futureRemainingForItem(x),0);}
 function allocateFutureSchedule(keys,net,items){
@@ -402,14 +406,14 @@ function getCurrentFocusDate(){const days=getMonthDays(),now=new Date();now.setH
 function v2SpentBeforeDate(date){
     const targetKey = dateKey(date);
     return getRecordsForMonth().reduce((sum, r) => {
-        return r.date < targetKey ? sum + Number(r.amount || 0) : sum;
+        return !isSavingsSpend(r)&&r.date < targetKey ? sum + Number(r.amount || 0) : sum;
     }, 0);
 }
 
 function v2SpentThroughDate(date){
     const targetKey = dateKey(date);
     return getRecordsForMonth().reduce((sum, r) => {
-        return r.date <= targetKey ? sum + Number(r.amount || 0) : sum;
+        return !isSavingsSpend(r)&&r.date <= targetKey ? sum + Number(r.amount || 0) : sum;
     }, 0);
 }
 
@@ -451,7 +455,7 @@ function renderSummary(){
     const todaySpent = ordinarySpentOnDate(now);
     const todayFree = Math.max(0, Math.min(weekInfo.remaining,todayAllowance - todaySpent));
 
-    const monthSpent = getRecordsForMonth().reduce((sum, r) => sum + Number(r.amount || 0), 0);
+    const monthSpent = budgetExpenseTotal(getRecordsForMonth()),outside=savingsExpenseTotal(getRecordsForMonth());
     const fixedTotal = getTotalFixedExpenses();
 
     const savings = v2AutomaticSavings() +
@@ -463,12 +467,12 @@ function renderSummary(){
     document.getElementById("summaryWeekInfo").textContent = `${formatDate(week.start)}－${formatDate(week.end)}｜本週預算 ${formatMoney(weekInfo.budget)}`;
     document.getElementById("summaryToday").textContent = formatMoney(todayFree);
     document.getElementById("summarySpent").textContent = formatMoney(monthSpent);
-    document.getElementById("summarySpentSub").textContent = `可支配預算 ${formatMoney(getNetMonthlyBudget())} (已扣固定 ${formatMoney(fixedTotal)})`;
+    document.getElementById("summarySpentSub").textContent = `另用存款 ${formatMoney(outside)}｜含已確認訂閱的實際總消費 ${formatMoney(monthSpent+outside+(data.subscriptionCharges||[]).filter(r=>r.month===monthKey()).reduce((n,r)=>n+Number(r.amount||0),0))}`;
     document.getElementById("summarySavings").textContent = formatMoney(savings);
 }
 
 function renderBudgetCenter(){
- const x=budgetSettings(),today=getCurrentFocusDate(),allow=freeDailyAllowanceWithFuture(today),spentToday=ordinarySpentOnDate(today),spent=getRecordsForMonth().reduce((n,r)=>n+Number(r.amount||0),0),fixed=getTotalFixedExpenses(),future=getFutureReservedTotal(),manual=manualSavings(),saved=v2AutomaticSavings(),available=x.budget-fixed-x.reserve-manual-future-spent-saved;
+ const x=budgetSettings(),today=getCurrentFocusDate(),allow=freeDailyAllowanceWithFuture(today),spentToday=ordinarySpentOnDate(today),spent=budgetExpenseTotal(getRecordsForMonth()),fixed=getTotalFixedExpenses(),future=getFutureReservedTotal(),manual=manualSavings(),saved=v2AutomaticSavings(),available=x.budget-fixed-x.reserve-manual-future-spent-saved;
  const values={v2StatBudget:x.budget,v2StatFixed:fixed,v2StatDaily:v2BaseDailyBudget(),v2StatSpent:spent,v2StatOverage:Math.max(0,-available),v2StatSavings:saved+manual};
  for(const [id,value] of Object.entries(values))document.getElementById(id).textContent=formatMoney(value);
  document.getElementById("v2ReallocationBox").textContent="本週剩餘 "+formatMoney(Math.max(0,v2WeekData(getWeekByDate(today)).remaining))+"｜當日剩餘 "+formatMoney(Math.max(0,allow-spentToday))+"｜本月尚可分配 "+formatMoney(Math.max(0,available));
@@ -646,10 +650,10 @@ function renderCalendar(){
  const d=entries.find(x=>x.key===calendarSelectedKey),day=days[keys.indexOf(calendarSelectedKey)];
  document.getElementById("calendarSelectedTitle").textContent=(day.getMonth()+1)+"月"+day.getDate()+"日・星期"+["日","一","二","三","四","五","六"][day.getDay()];
  for(const [id,n] of [["calendarAllowance",d.allowance],["calendarActual",d.spent],["calendarRemaining",d.remaining],["calendarReserve",d.reserve]])document.getElementById(id).textContent=formatMoney(n);
- const status=document.getElementById("calendarStatus");status.textContent=d.over>0.01?"日常支出超出建議預算 "+formatMoney(d.over):d.key>today?"未來日期金額依目前規劃試算":"日常已用 "+formatMoney(d.ordinary)+"；活動沖銷不重複扣日常預算。";status.classList.toggle("calendar-over",d.over>0.01);
+ const status=document.getElementById("calendarStatus");status.textContent=d.over>0.01?"日常支出超出建議預算 "+formatMoney(d.over):d.key>today?"未來日期金額依目前規劃試算":"日常已用 "+formatMoney(d.ordinary)+"；另用存款 "+formatMoney(savingsExpenseTotal(d.records))+"。活動與存款支出不重複扣日常預算。";status.classList.toggle("calendar-over",d.over>0.01);
  const list=document.getElementById("calendarDayList");list.replaceChildren();
  function row(name,meta,amount,type){const el=document.createElement("div");el.className="calendar-detail-row";const marker=document.createElement("i");marker.className="dot-"+type;const left=document.createElement("div"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=name;sub.textContent=meta;right.textContent=formatMoney(amount);left.append(title,sub);el.append(marker,left,right);list.append(el);}
- for(const r of d.records)row(r.name,(linkedFuture(r)?"活動沖銷 · "+linkedFuture(r).name:"日常支出")+" · "+paymentLabel(r.method)+(r.note?" · "+r.note:""),r.amount,"record");
+ for(const r of d.records)row(r.name,(isSavingsSpend(r)?"個人存款（預算外）":linkedFuture(r)?"活動沖銷 · "+linkedFuture(r).name:"日常支出")+" · "+paymentLabel(r.method)+(r.note?" · "+r.note:""),r.amount,"record");
  for(const r of d.charges)row(r.name,"訂閱 · 已確認扣款",r.amount,"fixed");
  for(const r of d.fixed)row(r.name,"訂閱 · 預計扣款",r.amount,"fixed");
  for(const r of d.plans)row(r.name,r.closed?"活動已完成":"活動 · 尚未使用預留",futureRemainingForItem(r),"plan");
@@ -776,7 +780,7 @@ function renderRecords(){
         div.innerHTML = `
             <div class="record-left">
                 <div class="record-title">${escapeHTML(record.name)}</div>
-                <div class="record-date">${escapeHTML(record.date)} · ${escapeHTML(paymentLabel(record.method))} ${record.note ? " · " + escapeHTML(record.note) : ""}${linkedFuture(record)?" · "+escapeHTML(linkedFuture(record).name)+" 預算沖銷":""}</div>
+                <div class="record-date">${escapeHTML(record.date)} · ${escapeHTML(paymentLabel(record.method))} ${record.note ? " · " + escapeHTML(record.note) : ""}${isSavingsSpend(record)?" · 個人存款（預算外）":linkedFuture(record)?" · "+escapeHTML(linkedFuture(record).name)+" 預算沖銷":""}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="record-amount">-${formatMoney(record.amount)}</div>
@@ -875,13 +879,13 @@ function openRecordModal(){
     document.getElementById("recordAmount").value = "";
     document.getElementById("recordNote").value = "";
     document.getElementById("recordMethod").value="unknown";
-    document.getElementById("recordFutureId").value="";renderRecordFutureOptions();
+    document.getElementById("recordBudgetSource").value="monthly";document.getElementById("recordFutureId").value="";renderRecordFutureOptions();updateRecordBudgetSource();
     document.getElementById("recordModal").classList.add("show");
 }
 
 
 function detailKey(d){return d.id||JSON.stringify([d.name,d.category||"其他"]);}
-function detailSpent(item,d){return (data.records||[]).filter(r=>r.futureId===item.id&&r.futureDetailId===detailKey(d)&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
+function detailSpent(item,d){return (data.records||[]).filter(r=>!isSavingsSpend(r)&&r.futureId===item.id&&r.futureDetailId===detailKey(d)&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
 function matchFutureCandidates(items,date,name,amount,selected=""){
  const norm=s=>String(s||"").trim().replace(/\s/g,"").toLowerCase();
  const groups=[["交通","火車","區間火車","高鐵","公車","捷運","客運","船","車票","計程車","油錢"],["餐飲","早餐","午餐","晚餐","宵夜","飲料","餐費","食物"],["購物","衣服","服飾","日用品"],["住宿","飯店","旅館"],["門票","電影","娛樂"]];
@@ -944,7 +948,8 @@ function saveRecord(){
     }
 
     const record={id:crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value};
-    if(showBudgetMatch(record))return;
+    record.budgetSource=document.getElementById("recordBudgetSource").value==="savings"?"savings":"monthly";
+    if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";}else if(showBudgetMatch(record))return;
     commitBudgetRecord(record);
 }
 
@@ -1228,7 +1233,7 @@ function renderDesignCharts(){
  const focus=getCurrentFocusDate(),week=getWeekByDate(focus),spent=week.days.map(d=>getSpentOnDate(d)),max=Math.max(1,...spent),weekSvg=create("homeWeekChart",104,"本週每日實際支出");
  week.days.forEach((d,i)=>{const x=12+i*44,y=75,h=65*spent[i]/max;weekSvg.append(make("rect",{x,y:10,width:24,height:65,rx:3,fill:"#edf1f5"}));if(h>0)weekSvg.append(make("rect",{x,y:y-h,width:24,height:h,rx:3,fill:dateKey(d)===dateKey(focus)?"#255887":"#9eb6cd"}));weekSvg.append(make("text",{x:x+12,y:92,"text-anchor":"middle","font-size":11,fill:"#647184"},["日","一","二","三","四","五","六"][d.getDay()]));weekSvg.append(make("title",{},dateKey(d)+" "+formatMoney(spent[i])));});
  document.getElementById("homeWeekRange").textContent=formatDate(week.start)+"－"+formatDate(week.end);
- document.getElementById("homeWeekActual").textContent="本週實際消費 "+formatMoney(spent.reduce((a,b)=>a+b,0))+"（含活動支出）";
+ document.getElementById("homeWeekActual").textContent="本週實際消費 "+formatMoney(spent.reduce((a,b)=>a+b,0))+"（含活動及個人存款支出）";
  const allowance=freeDailyAllowanceWithFuture(focus),used=ordinarySpentOnDate(focus);
  document.getElementById("homeProgressFill").style.width=(allowance>0?Math.min(100,used/allowance*100):used>0?100:0)+"%";
  document.getElementById("homeUsed").textContent="日常已用 "+formatMoney(used);
@@ -1299,7 +1304,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.2.0";
+const APP_VERSION="4.3.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
