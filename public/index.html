@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>週週記｜個人預算管理</title>
 
-<link rel="stylesheet" href="styles.css?v=3.2.1">
+<link rel="stylesheet" href="styles.css?v=3.3.0">
 </head>
 
 <body>
@@ -33,7 +33,7 @@
     </header>
     <section class="release-panel" aria-label="系統更新">
         <div class="release-row">
-            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.2.1</span>
+            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.3.0</span>
             <button class="secondary-btn" type="button" id="checkReleaseBtn" onclick="checkRelease(true)">檢查更新</button>
             <button class="add-btn" type="button" id="applyRelease" hidden onclick="applyRelease()">立即更新</button>
         </div>
@@ -68,6 +68,7 @@
         </div>
     </section>
 
+<section class="card fund-overview" id="pageSectionFunds"><div class="card-header"><div><div class="card-title">資金總覽</div><div class="card-subtitle">刷卡先預留，繳款不重複算支出</div></div></div><div class="fund-grid"><div class="fund-main"><small>扣除卡費後的淨資金</small><strong id="fundNet">未設定</strong></div><div><small>銀行帳面餘額</small><strong id="fundBank">—</strong></div><div><small>現金</small><strong id="fundCash">—</strong></div><div><small>待繳卡費準備金</small><strong id="fundCredit">—</strong></div><div><small>銀行扣除卡費後</small><strong id="fundFree">—</strong></div></div><p class="fund-note" id="fundWarning"></p><button class="secondary-btn fund-link" type="button" onclick="activateTab('budget');document.getElementById('pageSectionSettlement').scrollIntoView({block:'start'})">查看每月結算</button></section>
     <!-- V2 BUDGET PANEL (重算中心) -->
     <section class="v2-budget-panel" id="pageSectionBudgetPanel">
         <div class="card-header" style="margin-bottom:0">
@@ -155,6 +156,7 @@
                 <div id="budgetV2TodayFuture"></div>
             </section>
 
+<section class="card" id="pageSectionSettlement"><div class="card-header"><div><div class="card-title">每月結算</div><div class="card-subtitle" id="settlementMonth"></div></div></div><div id="settlementRows" class="settlement-rows"></div><div class="fund-main settlement-total"><small id="settlementLabel">本月預估結餘</small><strong id="settlementNet">—</strong></div><div class="fund-note" id="settlementNote"></div><div class="modal-actions"><button type="button" class="add-btn" id="settlementConfirm" onclick="confirmSettlement()">確認月底結算</button></div><div class="card-title" style="margin-top:18px;font-size:15px">已確認歷月結餘</div><div id="settlementHistory" class="settlement-rows"></div><p class="fund-note">歷月確認結餘合計不是銀行存款餘額；若更改舊帳，需重新確認該月。</p></section>
             <!-- WEEK LIST -->
             <section class="card" id="pageSectionWeekList">
                 <div class="card-header">
@@ -371,7 +373,7 @@
 </div>
 
 <div class="modal" id="accountModal"><div class="modal-box"><div class="modal-header"><div class="modal-title">新增帳戶流水</div><button class="close-btn" onclick="closeModal('accountModal')">×</button></div><div class="form-group"><label>交易日期</label><input type="date" id="movementDate"></div><div class="form-group"><label>交易種類（不扣生活預算）</label><select id="movementType"><option value="income">銀行入帳</option><option value="withdraw">銀行提款至現金</option><option value="deposit">現金存回銀行</option><option value="payment">銀行繳納卡費</option></select></div><div class="form-group"><label>金額</label><input type="number" min="0" id="movementAmount"></div><div class="form-group"><label>備註</label><input id="movementNote"></div><div class="modal-actions"><button class="secondary-btn" onclick="closeModal('accountModal')">取消</button><button class="add-btn" onclick="saveAccountMovement()">儲存</button></div></div></div>
-<script src="app.js?v=3.2.1"></script>
+<script src="app.js?v=3.3.0"></script>
 
 </body>
 </html>
