@@ -6,7 +6,7 @@
 <title>週週記</title>
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=353"><link rel="icon" type="image/png" href="/apple-touch-icon.png?v=353"><meta name="apple-mobile-web-app-title" content="週週記"><meta name="application-name" content="週週記">
 
-<link rel="stylesheet" href="styles.css?v=4.3.0">
+<link rel="stylesheet" href="styles.css?v=4.3.1">
 </head>
 
 <body>
@@ -35,7 +35,7 @@
     </header>
     <section class="release-panel" aria-label="系統更新">
         <div class="release-row">
-            <span id="updateStatus" role="status" aria-live="polite">目前版本 V4.3.0</span>
+            <span id="updateStatus" role="status" aria-live="polite">目前版本 V4.3.1</span>
             <button class="secondary-btn" type="button" id="checkReleaseBtn" onclick="checkRelease(true)">檢查更新</button>
             <button class="add-btn" type="button" id="applyRelease" hidden onclick="applyRelease()">立即更新</button>
         </div>
@@ -254,7 +254,7 @@
 <div class="modal" id="recordModal">
     <div class="modal-box">
         <div class="modal-header">
-            <div class="modal-title"><svg class="ww-icon ww-icon-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3zm3 5h8m-8 4h8m-8 4h5"/></svg> 快速記帳</div>
+            <div class="modal-title"><svg class="ww-icon ww-icon-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2V3zm3 5h8m-8 4h8m-8 4h5"/></svg> <span id="recordDialogTitle">快速記帳</span></div>
             <button class="close-btn" onclick="closeModal('recordModal')">×</button>
         </div>
         <div class="form-group">
@@ -277,7 +277,7 @@
         </div>
         <div class="form-group"><label for="recordBudgetSource">預算來源</label><select id="recordBudgetSource" onchange="updateRecordBudgetSource()"><option value="monthly">每月生活預算（可沖銷活動）</option><option value="savings">個人存款（不計入生活預算）</option></select><small class="fund-note" id="recordSourceHint"></small></div><div class="form-group" id="recordFutureGroup"><label for="recordFutureId">歸屬支出規劃（選填）</label><select id="recordFutureId"><option value="">一般日常支出</option></select><small class="fund-note">指定行程後，已花金額抵扣預留，不重複扣日常預算。</small></div><div class="modal-actions">
             <button class="secondary-btn" onclick="closeModal('recordModal')">取消</button>
-            <button class="add-btn" onclick="saveRecord()">儲存記帳</button>
+            <button id="recordSaveBtn" class="add-btn" onclick="saveRecord()">儲存記帳</button>
         </div>
     </div>
 </div>
@@ -369,7 +369,7 @@
 <div class="modal" id="openingModal"><div class="modal-box"><div class="modal-header"><div class="modal-title">設定初始帳戶餘額</div><button class="close-btn" type="button" onclick="closeModal('openingModal')" aria-label="關閉">×</button></div><p class="fund-note">請填起算日當天交易前的金額；所有帳戶使用同一個起算日。</p><div class="form-group"><label for="openingDate">起算日期</label><input type="date" id="openingDate"></div><div class="form-group"><label for="openingBankName">主要銀行名稱</label><input id="openingBankName" maxlength="40"></div><div class="form-group"><label for="openingBank">主要銀行期初餘額</label><input type="number" inputmode="decimal" min="0" step="any" id="openingBank"></div><div class="form-group"><label for="openingDebit">中信銀行期初餘額</label><input type="number" inputmode="decimal" min="0" step="any" id="openingDebit"></div><div class="form-group"><label for="openingCash">現金期初餘額</label><input type="number" inputmode="decimal" min="0" step="any" id="openingCash"></div><div class="form-group"><label for="openingCreditName">信用卡名稱</label><input id="openingCreditName" maxlength="40"></div><div class="form-group"><label for="openingCredit">未清償卡費（含未出帳）</label><input type="number" inputmode="decimal" min="0" step="any" id="openingCredit"></div><div class="opening-days"><div class="form-group"><label for="openingCutoff">每月結帳日</label><input type="number" min="1" max="28" id="openingCutoff"></div><div class="form-group"><label for="openingPayDay">次月繳款日</label><input type="number" min="1" max="28" id="openingPayDay"></div></div><div class="modal-actions"><button class="secondary-btn" type="button" onclick="closeModal('openingModal')">取消</button><button class="add-btn" type="button" onclick="saveOpeningForm()">儲存</button></div></div></div>
 <div class="modal" id="featureHelpModal" role="dialog" aria-modal="true" aria-labelledby="featureHelpTitle"><div class="modal-box"><div class="modal-header"><div class="modal-title" id="featureHelpTitle">使用說明</div><button class="close-btn" type="button" onclick="closeModal('featureHelpModal')" aria-label="關閉說明">×</button></div><p class="help-copy" id="featureHelpMeaning"></p><div class="help-example"><strong>怎麼使用？</strong><p id="featureHelpExample"></p></div><button class="add-btn help-done" type="button" onclick="closeModal('featureHelpModal')">了解了</button></div></div>
 <div class="modal" id="budgetMatchModal" role="dialog" aria-modal="true" aria-labelledby="budgetMatchTitle"><div class="modal-box"><div class="modal-header"><div class="modal-title" id="budgetMatchTitle">發現已編列預算</div><button type="button" class="close-btn" onclick="closeModal('budgetMatchModal')" aria-label="返回">×</button></div><p class="fund-note">這筆消費可能與你的支出規劃有關，請確認要沖銷哪一項。</p><strong id="budgetMatchAmount"></strong><div id="budgetMatchList"></div><p id="budgetMatchPreview" class="fund-note" role="status"></p><div class="budget-match-actions"><button class="add-btn" type="button" onclick="confirmBudgetMatch(true)">確認沖銷並記帳</button><button class="secondary-btn" type="button" onclick="confirmBudgetMatch(false)">列為一般日常支出</button></div></div></div>
-<script src="app.js?v=4.3.0"></script>
+<script src="app.js?v=4.3.1"></script>
 
 </body>
 </html>
