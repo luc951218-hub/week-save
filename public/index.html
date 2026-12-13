@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>週週記｜個人預算管理</title>
 
-<link rel="stylesheet" href="styles.css?v=3.3.0">
+<link rel="stylesheet" href="styles.css?v=3.3.1">
 </head>
 
 <body>
@@ -33,7 +33,7 @@
     </header>
     <section class="release-panel" aria-label="系統更新">
         <div class="release-row">
-            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.3.0</span>
+            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.3.1</span>
             <button class="secondary-btn" type="button" id="checkReleaseBtn" onclick="checkRelease(true)">檢查更新</button>
             <button class="add-btn" type="button" id="applyRelease" hidden onclick="applyRelease()">立即更新</button>
         </div>
@@ -372,8 +372,9 @@
     </div>
 </div>
 
-<div class="modal" id="accountModal"><div class="modal-box"><div class="modal-header"><div class="modal-title">新增帳戶流水</div><button class="close-btn" onclick="closeModal('accountModal')">×</button></div><div class="form-group"><label>交易日期</label><input type="date" id="movementDate"></div><div class="form-group"><label>交易種類（不扣生活預算）</label><select id="movementType"><option value="income">銀行入帳</option><option value="withdraw">銀行提款至現金</option><option value="deposit">現金存回銀行</option><option value="payment">銀行繳納卡費</option></select></div><div class="form-group"><label>金額</label><input type="number" min="0" id="movementAmount"></div><div class="form-group"><label>備註</label><input id="movementNote"></div><div class="modal-actions"><button class="secondary-btn" onclick="closeModal('accountModal')">取消</button><button class="add-btn" onclick="saveAccountMovement()">儲存</button></div></div></div>
-<script src="app.js?v=3.3.0"></script>
+<div class="modal" id="transactionChooser"><div class="modal-box"><div class="modal-header"><div class="modal-title">新增交易</div><button type="button" class="close-btn" aria-label="關閉" onclick="closeModal('transactionChooser')">×</button></div><div class="transaction-grid"><button type="button" class="transaction-choice" onclick="chooseTransaction('expense')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h8"/></svg><strong>日常支出</strong><small>餐飲、交通、購物</small></button><button type="button" class="transaction-choice" onclick="chooseTransaction('income')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v12H3z M12 9v6 M9 12h6"/></svg><strong>收入入帳</strong><small>生活費、薪資</small></button><button type="button" class="transaction-choice" onclick="chooseTransaction('transfer')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16 M16 4l4 4-4 4 M20 16H4 M8 12l-4 4 4 4"/></svg><strong>提款／存款</strong><small>銀行與現金互轉</small></button><button type="button" class="transaction-choice" onclick="chooseTransaction('payment')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18v14H3z M3 10h18 M7 15h4"/></svg><strong>信用卡繳款</strong><small>銀行扣款、清償卡費</small></button></div></div></div>
+<div class="modal" id="accountModal"><div class="modal-box"><div class="modal-header"><div class="modal-title">新增帳戶流水</div><button class="close-btn" onclick="closeModal('accountModal')">×</button></div><div class="form-group"><label>交易日期</label><input type="date" id="movementDate"></div><div class="form-group"><label>交易種類（不扣生活預算）</label><select id="movementType" onchange="renderMovementImpact()"><option value="income">銀行入帳</option><option value="withdraw">銀行提款至現金</option><option value="deposit">現金存回銀行</option><option value="payment">銀行繳納卡費</option></select></div><div class="form-group"><label>金額</label><input type="number" min="0" id="movementAmount" inputmode="decimal"></div><div class="form-group"><label>備註</label><input id="movementNote"></div><div class="v2-budget-note" id="movementImpact" role="status"></div><div class="modal-actions"><button class="secondary-btn" onclick="closeModal('accountModal')">取消</button><button class="add-btn" onclick="saveAccountMovement()">儲存</button></div></div></div>
+<script src="app.js?v=3.3.1"></script>
 
 </body>
 </html>
