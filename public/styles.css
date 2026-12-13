@@ -1176,3 +1176,37 @@ button .ww-icon{color:inherit}
 .opening-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #cardCycles .fund-note{margin:4px 0}
 @media(max-width:350px){.account-list-row{grid-template-columns:32px minmax(0,1fr) minmax(0,auto) 10px;gap:5px;padding:10px 6px}.account-list-icon{width:30px;height:30px}.account-list-value{font-size:12px}}
+
+/* V3.5.0: focused navigation and single-column app pages */
+[hidden]{display:none!important}
+.app{max-width:720px}
+.header{margin-bottom:10px}
+.logo-area p{display:none}
+.header-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr)}
+.header-actions .quick-btn{display:none}
+.month-selector{justify-content:space-between}
+.page-heading{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0}
+.page-heading h2{font-size:21px;margin:0;font-weight:750}
+.page-heading p{font-size:12px;color:var(--sub);margin:4px 0 0}
+#pageContent{min-width:0;display:flex;flex-direction:column;gap:0}
+#pageContent>section,#pageContent>.card{width:100%;min-width:0}
+#pageContent .summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#pageContent .summary-card.main{grid-column:1/-1}
+#pageContent .summary-card:last-child{grid-column:1/-1}
+.page-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
+.page-tabs button{border:0;background:transparent;border-radius:9px;color:var(--sub);font-size:13px;min-height:40px;padding:5px}
+.page-tabs button[aria-pressed=true]{background:white;color:var(--primary);font-weight:700;box-shadow:0 1px 4px #0000000d}
+.shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.shortcut-grid button,.more-menu button{border:0;background:#f5f7fb;color:var(--text);min-height:46px;border-radius:10px;text-align:left;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13px;font-weight:650;min-width:0}
+.shortcut-grid button span,.more-menu button>span:last-child{color:var(--sub);font-size:18px}
+.more-menu button{background:#fff;border-radius:0;border-bottom:1px solid var(--border);width:100%;padding:14px 3px;font-size:15px}
+.more-menu button>span:first-child{min-width:0;overflow-wrap:anywhere}
+.more-menu button small{display:block;font-size:12px;color:var(--sub);font-weight:400;margin-top:4px}
+.menu-group h3{font-size:12px;color:var(--sub);font-weight:600;margin:0 0 4px}
+.menu-group+.menu-group{margin-top:20px}
+.menu-group button:last-child{border-bottom:0}
+.release-shortcut,.sync-shortcut{margin-bottom:10px}
+.release-shortcut button,.sync-shortcut button{width:100%;border:0;background:var(--primary-light);color:var(--primary);border-radius:10px;text-align:left;padding:10px 12px;font-size:12px;min-height:38px;overflow-wrap:anywhere}
+.release-shortcut button span{float:right}
+#cloudSyncPanel[hidden]{display:none!important}
+@media(max-width:600px){.header{gap:6px}.header-actions{grid-template-columns:minmax(0,1fr)}.page-heading{margin:12px 0}.page-heading h2{font-size:20px}.shortcut-grid button{padding:9px}.logo-area h1{font-size:24px}}
