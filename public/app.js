@@ -21,7 +21,20 @@ function setOpeningBalances(){
  const v=prompt(label,String(old?.[k]??def));if(v===null)return;const n=Number(v);if(!v.trim()||!Number.isFinite(n)||n<0||n>max||(max===28&&(!Number.isInteger(n)||n<1))){alert("金額或日期無效");return;}result[k]=n;}
  data.accountOpening=result;saveData();render();
 }
-function openAccountMovement(){document.getElementById("movementDate").value=dateKey(new Date());document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");}
+
+function openTransactionChooser(){document.getElementById("transactionChooser").classList.add("show");}
+function chooseTransaction(kind){
+ closeModal("transactionChooser");
+ if(kind==="expense"){openRecordModal();return;}
+ openAccountMovement(kind);
+}
+function renderMovementImpact(){
+ const type=document.getElementById("movementType").value,bank=paymentLabel("bank"),credit=paymentLabel("credit");
+ const messages={income:bank+" 增加；生活預算不變。",withdraw:bank+" 減少，現金增加；總資產及生活預算不變。",deposit:"現金減少，"+bank+" 增加；總資產及生活預算不變。",payment:bank+" 減少，"+credit+" 待繳金額減少；不重複扣生活預算。"};
+ document.getElementById("movementImpact").textContent=messages[type]||"";
+}
+
+function openAccountMovement(kind="all"){const select=document.getElementById("movementType");const allowed=kind==="transfer"?["withdraw","deposit"]:kind==="income"?["income"]:kind==="payment"?["payment"]:["income","withdraw","deposit","payment"];for(const opt of select.options){opt.hidden=!allowed.includes(opt.value);opt.disabled=!allowed.includes(opt.value);}select.value=allowed[0];renderMovementImpact();document.getElementById("movementDate").value=dateKey(new Date());document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");}
 function saveAccountMovement(){
  const date=document.getElementById("movementDate").value,type=document.getElementById("movementType").value,amount=Number(document.getElementById("movementAmount").value),note=document.getElementById("movementNote").value.trim();
  if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0){alert("請輸入有效日期及金額");return;}
@@ -831,7 +844,7 @@ function activateTab(page){
     ];
 
     if(page === "record"){
-        openRecordModal();
+        openTransactionChooser();
         return;
     }
 
@@ -1203,7 +1216,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.3.0";
+const APP_VERSION="3.3.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
