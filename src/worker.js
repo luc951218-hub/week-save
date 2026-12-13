@@ -58,6 +58,26 @@ export default {async fetch(req,env){
       const token=getCookie(req,"__Host-week_session");if(token){await schema(env.DB);await env.DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await hash(token)).run();}
       return redirect("/",[cookie("__Host-week_session","",0)]);
     }
+    if(p==="/api/data"){
+      const owner=await session(req,env);
+      if(!owner)return json({error:"Unauthorized"},401);
+      await env.DB.prepare("CREATE TABLE IF NOT EXISTS diary_state (subject TEXT PRIMARY KEY, revision INTEGER NOT NULL, payload TEXT NOT NULL)").run();
+      if(req.method==="GET"){
+        const row=await env.DB.prepare("SELECT revision,payload FROM diary_state WHERE subject=?").bind(owner.subject).first();
+        return json(row?{revision:row.revision,data:JSON.parse(row.payload)}:{revision:0,data:null});
+      }
+      if(req.method!=="PUT")return json({error:"Method not allowed"},405);
+      if(req.headers.get("Origin")!==ORIGIN)return json({error:"Forbidden"},403);
+      const raw=await req.text();
+      if(raw.length>500000)return json({error:"Data too large"},413);
+      let body;try{body=JSON.parse(raw);}catch{return json({error:"Invalid JSON"},400);}
+      const d=body?.data,rev=body?.revision;
+      if(!Number.isSafeInteger(rev)||rev<0||!d||typeof d!=="object"||!["records","futureExpenses","savings","fixedExpenses"].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x==="object"&&/^[a-zA-Z0-9_-]{1,100}$/.test(String(x.id)))))return json({error:"Invalid data"},400);
+      const payload=JSON.stringify(d);
+      const result=rev===0?await env.DB.prepare("INSERT OR IGNORE INTO diary_state(subject,revision,payload) VALUES (?,1,?)").bind(owner.subject,payload).run():await env.DB.prepare("UPDATE diary_state SET revision=revision+1,payload=? WHERE subject=? AND revision=?").bind(payload,owner.subject,rev).run();
+      if(result.meta.changes!==1)return json({error:"Conflict"},409);
+      return json({revision:rev+1});
+    }
     if(p==="/api"||p.startsWith("/api/"))return json({error:"Not available"},404);
     if(!await session(req,env))return loginPage();
     const result=await env.ASSETS.fetch(req);const h=new Headers(result.headers);h.set("Cache-Control","no-store");return new Response(result.body,{status:result.status,headers:h});
