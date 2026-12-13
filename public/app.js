@@ -107,7 +107,7 @@ function refreshBillChoices(preferred=null){
  select.replaceChildren(new Option("不指定帳期／預繳",""));
  const suggested=recommendBill(rows);
  for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1),label=m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期 · "+(b.closed?"待繳 ":"未出帳 ")+formatMoney(Math.max(0,b.remaining))+(b.due===suggested?"（推薦）":"");select.append(new Option(label,b.due));}
- if(old&&!rows.some(b=>b.due===old))select.append(new Option(old+" 原指定帳期",old));
+ if(old&&!rows.some(b=>b.due===old))select.append(new Option(cardDueLabel(old)+" · "+old+" 到期（尚未分配金額）",old));
  select.value=preferred!==null?preferred:old||suggested;
  updateBillHint();
 }
@@ -145,7 +145,7 @@ function paintCardSources(parent,b,asOf){
  const note=document.createElement("p");note.className="fund-note";note.textContent="來源為原始刷卡消費的預算歸屬；繳款不再次扣生活預算。部分繳款僅沖銷帳單總額，不推定已支付哪個月份。期初卡費及未指定帳期款項另列。";details.append(note);parent.append(details);
 }
 
-function renderCardManagement(){const box=document.getElementById("cardCycles");box.replaceChildren();const o=data.accountOpening;if(!o){box.textContent="設定期初餘額後即可查看帳期。";return;}const today=dateKey(new Date()),p=calculateCardPeriods(accountEntries(),o,today,cardDue),rows=billRows(today);const row=(label,amount,sub,due)=>{const el=document.createElement("div");el.className="account-period";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small"),n=document.createElement("strong");b.textContent=label;c.textContent=sub;n.textContent=formatMoney(amount);a.append(b,c);if(due){const button=document.createElement("button");button.type="button";button.className="text-link";button.textContent="確認正式帳單";button.onclick=()=>openStatement(due);a.append(button);}el.append(a,n);box.append(el);};row("未分配帳期淨額",p.unallocated,"期初卡費、未指定繳款與對帳差額");for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1);row(m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期",b.remaining,(b.official!==null?(b.remaining<=0?"已結清／溢繳":"正式帳單待繳"):b.closed?"估算已出帳":"估算未出帳")+" · 已繳 "+formatMoney(b.paid)+(b.official!==null?" · 帳單與記帳差額 "+formatMoney(b.official-b.charges):""),b.closed?b.due:null);paintCardSources(box,b,today);}const note=document.createElement("p");note.className="fund-note";note.textContent="正式帳單只供核對及繳款配對，不會自動增加負債或消費；若有差額請補登漏記或調整帳期。未指定繳款仍獨立列示。";box.append(note);}
+function renderCardManagement(){const box=document.getElementById("cardCycles");box.replaceChildren();const o=data.accountOpening;if(!o){box.textContent="設定期初餘額後即可查看帳期。";return;}const today=dateKey(new Date()),p=calculateCardPeriods(accountEntries(),o,today,cardDue),rows=billRows(today);const row=(label,amount,sub,due)=>{const el=document.createElement("div");el.className="account-period";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small"),n=document.createElement("strong");b.textContent=label;c.textContent=sub;n.textContent=formatMoney(amount);a.append(b,c);if(due){const pay=document.createElement("button");pay.type="button";pay.className="text-link due-pay-link";pay.textContent=due+" 繳款 ›";pay.onclick=()=>openPaymentForDue(due);a.append(pay);const button=document.createElement("button");button.type="button";button.className="text-link";button.textContent="確認正式帳單";button.onclick=()=>openStatement(due);a.append(button);}el.append(a,n);box.append(el);};row("未分配帳期淨額",p.unallocated,"期初卡費、未指定繳款與對帳差額");for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1);row(m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期",b.remaining,(b.official!==null?(b.remaining<=0?"已結清／溢繳":"正式帳單待繳"):b.closed?"估算已出帳":"估算未出帳")+" · 已繳 "+formatMoney(b.paid)+(b.official!==null?" · 帳單與記帳差額 "+formatMoney(b.official-b.charges):""),b.closed?b.due:null);paintCardSources(box,b,today);}const note=document.createElement("p");note.className="fund-note";note.textContent="正式帳單只供核對及繳款配對，不會自動增加負債或消費；若有差額請補登漏記或調整帳期。未指定繳款仍獨立列示。";box.append(note);}
 
 function fundTotals(){
  const o=data.accountOpening;if(!o)return null;
@@ -763,6 +763,27 @@ function setCalendarMode(mode){calendarMode=mode==="spent"?"spent":"budget";rend
 function selectCalendarDate(key){calendarSelectedKey=key;renderCalendar();document.querySelector(".calendar-day.selected")?.focus({preventScroll:true});}
 function calendarToday(){const now=new Date();currentMonth=new Date(now.getFullYear(),now.getMonth(),1);calendarSelectedKey=dateKey(now);render();}
 function recordCalendarDate(){openRecordModal();document.getElementById("recordDate").value=calendarSelectedKey;renderRecordFutureOptions();}
+
+function scheduledCardDue(key){const o=data.accountOpening;return !!o&&key>=o.date&&parseDate(key).getDate()===(o.payDay||1);}
+function cardDueLabel(key){const d=parseDate(key),m=new Date(d.getFullYear(),d.getMonth()-1,1);return m.getFullYear()+"年"+(m.getMonth()+1)+"月帳單";}
+function openPaymentForDue(due){
+ if(!data.accountOpening){setOpeningBalances();return;}
+ openAccountMovement("payment");
+ refreshBillChoices(due);
+ fillBillAmount();
+}
+function paintDueShortcut(parent,key){
+ if(!scheduledCardDue(key))return;
+ const today=dateKey(new Date()),b=billRows(today).find(x=>x.due===key);
+ const wrap=document.createElement("div");wrap.className="card-due-shortcut";
+ const title=document.createElement("strong");title.textContent=cardDueLabel(key)+"・信用卡繳款日";
+ const note=document.createElement("p");note.className="fund-note";
+ note.textContent=b?(b.official!==null?"正式帳單":"帳本估算")+"：剩餘 "+formatMoney(Math.max(0,b.remaining))+"。":"尚無已分配帳單金額，請核對正式帳單或期初卡費。";
+ const btn=document.createElement("button");btn.type="button";btn.className="add-btn";btn.textContent="記錄本期繳款";btn.onclick=()=>openPaymentForDue(key);
+ const statement=document.createElement("button");statement.type="button";statement.className="secondary-btn";statement.textContent="核對正式帳單";statement.onclick=()=>openStatement(key);
+ wrap.append(title,note,btn,statement);parent.append(wrap);
+}
+
 function renderCalendar(){
  const container=document.getElementById("calendar"),days=getMonthDays(),today=dateKey(new Date()),keys=days.map(dateKey);
  if(!keys.includes(calendarSelectedKey))calendarSelectedKey=dateKey(getCurrentFocusDate());
@@ -778,6 +799,7 @@ function renderCalendar(){
  const val=calendarMode==="spent"?d.spent:d.remaining,display=calendarMode==="spent"&&val===0?"—":formatMoney(val);
  btn.innerHTML='<span class="calendar-day-number">'+days[i].getDate()+'</span><span class="calendar-cell-amount">'+display+'</span><span class="calendar-dots">'+(d.plans.length?'<i class="dot-plan"></i>':'')+(d.fixed.length||d.charges.length?'<i class="dot-fixed"></i>':'')+(d.records.length?'<i class="dot-record"></i>':'')+'</span>';
  if(d.key<=today&&d.key>=reviewStart()){const state=reviewState(d.key),mark=document.createElement("span");mark.className="calendar-review-mark "+(state.done?"complete":"pending");mark.textContent=state.done?"✓":"·";mark.title=state.done?"已核對":"未核對";btn.append(mark);btn.setAttribute("aria-label",btn.getAttribute("aria-label")+"，"+mark.title);}
+ if(scheduledCardDue(d.key)){const mark=document.createElement("span");mark.className="calendar-card-due";mark.textContent="卡費";btn.append(mark);btn.setAttribute("aria-label",btn.getAttribute("aria-label")+"，信用卡繳款日");}
  btn.onclick=()=>selectCalendarDate(d.key);container.append(btn);
  });
  const d=entries.find(x=>x.key===calendarSelectedKey),day=days[keys.indexOf(calendarSelectedKey)];
@@ -785,7 +807,7 @@ function renderCalendar(){
  for(const [id,n] of [["calendarAllowance",d.allowance],["calendarActual",d.spent],["calendarRemaining",d.remaining],["calendarReserve",d.reserve]])document.getElementById(id).textContent=formatMoney(n);
  const status=document.getElementById("calendarStatus");status.textContent=d.over>0.01?"日常支出超出建議預算 "+formatMoney(d.over):d.key>today?"未來日期金額依目前規劃試算":"日常已用 "+formatMoney(d.ordinary)+"；另用存款 "+formatMoney(savingsExpenseTotal(d.records))+"。活動與存款支出不重複扣日常預算。";status.classList.toggle("calendar-over",d.over>0.01);
  paintReview(document.getElementById("calendarReviewChecks"),d.key);
- const list=document.getElementById("calendarDayList");list.replaceChildren();
+ const list=document.getElementById("calendarDayList");list.replaceChildren();paintDueShortcut(list,d.key);
  function row(name,meta,amount,type){const el=document.createElement("div");el.className="calendar-detail-row";const marker=document.createElement("i");marker.className="dot-"+type;const left=document.createElement("div"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=name;sub.textContent=meta;right.textContent=formatMoney(amount);left.append(title,sub);el.append(marker,left,right);list.append(el);}
  for(const r of d.records)row(r.name,(isSavingsSpend(r)?"個人存款（預算外）":linkedFuture(r)?"活動沖銷 · "+linkedFuture(r).name:"日常支出")+" · "+paymentLabel(r.method)+(r.note?" · "+r.note:""),r.amount,"record");
  for(const r of d.charges)row(r.name,"訂閱 · 已確認扣款",r.amount,"fixed");
@@ -1461,7 +1483,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.6.1";
+const APP_VERSION="4.6.2";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
