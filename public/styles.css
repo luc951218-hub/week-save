@@ -1354,3 +1354,6 @@ body{font-size:15px;-webkit-font-smoothing:antialiased}
 @media(max-width:360px){#pageSectionCalendar{padding:10px}.calendar-cell-amount{font-size:9px}.calendar-legend{gap:7px}}
 
 #recordFutureGroup[hidden]{display:none!important}#recordSourceHint{display:block;margin-top:6px;line-height:1.5}
+
+/* Prevent double-tap zoom while keeping pinch zoom available. */
+html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:manipulation}input,select,textarea{font-size:16px!important}.record-item{gap:8px;flex-wrap:wrap}.record-left{flex:1;min-width:120px;overflow-wrap:anywhere}.record-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;gap:6px!important}.record-item .small-btn{min-height:36px;padding:6px 9px}.record-edit{color:var(--primary);background:var(--primary-light)}
