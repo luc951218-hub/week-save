@@ -1159,3 +1159,45 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
     setInterval(()=>{if(!document.querySelector(".modal.show")&&!document.hidden&&!cloudConflict)refreshCloud();},45000);
 }else{cloudPanel.remove();}
 
+
+/* Version check and safe reload */
+const APP_VERSION="3.0.1";
+let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
+function newerVersion(a,b){
+    const x=a.split(".").map(Number),y=b.split(".").map(Number);
+    for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i];}
+    return false;
+}
+async function checkRelease(manual=false){
+    if(checkingRelease||applyingRelease)return;
+    checkingRelease=true;
+    const status=document.getElementById("updateStatus"),button=document.getElementById("checkReleaseBtn"),apply=document.getElementById("applyRelease"),notes=document.getElementById("releaseNotes");
+    if(!status||!button||!apply||!notes){checkingRelease=false;return;}
+    button.disabled=true;
+    if(manual)status.textContent="正在檢查更新…";
+    try{
+        const r=await fetch("/version.json?t="+Date.now(),{cache:"no-store"});
+        if(!r.ok)throw Error("release");
+        const v=await r.json();
+        if(typeof v.version!=="string"||!/^\d+\.\d+\.\d+$/.test(v.version))throw Error("version");
+        releaseAvailable=newerVersion(v.version,APP_VERSION);
+        apply.hidden=!releaseAvailable;
+        status.textContent=releaseAvailable?"發現新版 V"+v.version+"（目前 V"+APP_VERSION+"）":"目前版本 V"+APP_VERSION+" · 已是最新版本";
+        notes.textContent=releaseAvailable?String(v.notes||""):"";
+    }catch{
+        if(manual||!releaseAvailable)status.textContent="目前 V"+APP_VERSION+" · 暫時無法檢查更新";
+    }finally{checkingRelease=false;button.disabled=false;}
+}
+async function applyRelease(){
+    if(!releaseAvailable||applyingRelease)return;
+    if(document.querySelector(".modal.show")){alert("請先儲存或關閉正在編輯的表單。");return;}
+    if(cloudBusy||cloudDirty||cloudConflict){alert("請先完成雲端同步或處理版本衝突，再更新。");return;}
+    if(!confirm("將重新載入最新版本，已儲存的記帳資料及登入狀態會保留。確定更新？"))return;
+    applyingRelease=true;
+    try{persistLocal();}catch{applyingRelease=false;alert("本機儲存失敗，請先備份資料。");return;}
+    const u=new URL(location.href);u.searchParams.set("updated",Date.now());location.replace(u.href);
+}
+checkRelease();
+setInterval(()=>{if(!document.hidden)checkRelease();},60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkRelease();});
+window.addEventListener("online",()=>checkRelease());
