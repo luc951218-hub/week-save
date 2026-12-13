@@ -167,7 +167,8 @@ function renderNetOverview(t){
  const assets=t?t.bank+t.debit+t.cash:0,credit=t?Math.max(0,t.credit):0;
  const p=o?calculateCardPeriods(accountEntries(),o,today,cardDue):{periods:[],unallocated:0};
  const parts=creditReserveParts(p.periods,p.unallocated,due=>billClosingDate(due,o)<=today);
- for(const [id,n] of [["homeNet",assets-credit],["homeGross",assets],["homeCreditReserve",credit],["fundGross",assets],["fundBilled",parts.closed],["fundUnbilled",parts.open],["fundUnallocated",parts.unknown]])set(id,n);
+ for(const [id,n] of [["homeNet",assets-credit],["homeGross",assets],["homeCreditReserve",credit],["creditPageTotal",credit],["creditPageBilled",parts.closed],["creditPageUnbilled",parts.open],["creditPageUnknown",parts.unknown],["fundGross",assets],["fundBilled",parts.closed],["fundUnbilled",parts.open],["fundUnallocated",parts.unknown]])set(id,n);
+ document.getElementById("creditPageName").textContent=paymentLabel("credit");document.getElementById("creditPageCycle").textContent=o?"每月 "+o.cutoff+" 日結帳・次月 "+o.payDay+" 日繳款（估算）":"尚未設定信用卡期初資料";
  const status=document.getElementById("homeNetWarning"),warnings=[];
  if(!t)warnings.push("請先設定期初餘額。");
  if(t&&o.debit===undefined)warnings.push("中信期初餘額未設定，金額暫估。");
@@ -223,7 +224,7 @@ function renderAccounts(){
  const put=(box,str,action)=>{const row=document.createElement("div");row.className="saving-item";const span=document.createElement("span");span.textContent=str;row.append(span);if(action){const b=document.createElement("button");b.className="small-btn delete";b.textContent="×";b.onclick=action;row.append(b);}box.append(row);};
  const balances=document.getElementById("accountBalances");balances.replaceChildren();
  for(const [k,label,desc,icon] of [["bank",paymentLabel("bank"),"主要存款帳戶","bank"],["debit","中信銀行","簽帳金融卡帳戶","bank"],["cash","現金錢包","隨身現金","cash"],["credit",paymentLabel("credit"),"尚未清償卡費","credit"]]){
- const b=document.createElement("button");b.type="button";b.className="account-list-row"+(k==="credit"?" credit-row":"");b.onclick=()=>editOpeningAccount(k);
+ const b=document.createElement("button");b.type="button";b.className="account-list-row"+(k==="credit"?" credit-row":"");b.onclick=()=>k==="credit"?activateTab("credit"):editOpeningAccount(k);
  const symbol=document.createElement("span");symbol.className="account-list-icon";symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACCOUNT_ICON_PATHS[icon]+'</svg>';
  const text=document.createElement("span");text.className="account-list-text";const name=document.createElement("strong"),sub=document.createElement("small");name.textContent=label;sub.textContent=desc;text.append(name,sub);
  const amount=document.createElement("span");amount.className="account-list-value";amount.textContent=o&&(k!=="debit"||o.debit!==undefined)?formatMoney(totals[k]):"未設定";
@@ -965,6 +966,7 @@ const PAGE_MAP={
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
  accounts:["pageSectionFunds","pageSectionAccounts"],
+ credit:["pageSectionCredit"],
  records:["pageSectionRecords"],
  fixed:["pageSectionFixed"],
  future:["pageSectionFuture"],
@@ -973,7 +975,7 @@ const PAGE_MAP={
  more:["moreMenu"],
  settings:["pageSectionSettings"]
 };
-const PAGE_META={
+const PAGE_META={credit:["信用卡","帳單、繳款與預算來源"],
  home:["首頁","掌握今天與本月的預算"],budget:["預算","查看每週與每日可用金額"],calendar:["預算","查看當月日曆"],budgetSetup:["預算","設定月預算與預備金"],accounts:["帳戶","銀行、現金與信用卡"],records:["記帳紀錄","依消費月份查看支出"],fixed:["固定支出／訂閱","每月預先保留"],future:["未來支出","規劃尚未發生的花費"],settlement:["每月結算","依消費月份核對結餘"],savings:["預計存款","查看週結餘與存款規劃"],more:["更多","依用途找到功能"],settings:["設定與備份","管理資料、同步及更新"]
 };
 function setupPages(){
@@ -988,14 +990,14 @@ function activateTab(page,scroll=true){
  const content=document.getElementById("pageContent"),active=PAGE_MAP[page];
  for(const el of content.children)el.classList.toggle("line-page-hidden",!active.includes(el.id));
  for(const id of active){const el=document.getElementById(id);if(el)content.append(el);}
- const group=["budget","calendar","budgetSetup"].includes(page)?"budget":["home","accounts"].includes(page)?page:"more";
+ const group=["budget","calendar","budgetSetup"].includes(page)?"budget":["home","accounts","credit"].includes(page)?page:"more";
  document.querySelectorAll(".line-nav-btn").forEach(btn=>{const selected=btn.dataset.page===group;btn.classList.toggle("active",selected);if(selected)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");});
  document.getElementById("pageTitle").textContent=PAGE_META[page][0];
  document.getElementById("pageSubtitle").textContent=PAGE_META[page][1];
  document.getElementById("pageBack").hidden=group!=="more"||page==="more";
  document.getElementById("budgetTabs").hidden=group!=="budget";
  document.querySelectorAll("#budgetTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===page)));
- document.querySelector(".header-actions").hidden=["accounts","more","settings"].includes(page);
+ document.querySelector(".header-actions").hidden=["accounts","credit","more","settings"].includes(page);
  const release=document.querySelector(".release-panel");release.classList.remove("line-page-hidden");release.hidden=page!=="settings";
  const cloud=document.getElementById("cloudSyncPanel");if(cloud)cloud.hidden=page!=="settings";
  document.getElementById("releaseShortcut").hidden=page==="settings"||!document.getElementById("applyRelease")||document.getElementById("applyRelease").hidden;
@@ -1459,7 +1461,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.6.0";
+const APP_VERSION="4.6.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
