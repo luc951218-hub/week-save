@@ -620,6 +620,49 @@ function getAIAdviceForDay(day){
 }
 
 
+
+const REVIEW_LABELS=["現金消費","信用卡消費","簽帳金融卡消費","銀行及其他交易"];
+function reviewSignature(key){
+ const groups=["records","subscriptionCharges","accountMovements"];
+ return JSON.stringify(groups.map(g=>(data[g]||[]).filter(r=>r.date===key).map(r=>JSON.stringify(r)).sort()));
+}
+function reviewState(key){
+ const r=data.dailyReviews?.[key],signature=reviewSignature(key);
+ const checks=r&&r.signature===signature&&Array.isArray(r.checks)?REVIEW_LABELS.map((_,i)=>r.checks[i]===true):[false,false,false,false];
+ return {checks,done:checks.every(Boolean),changed:!!r&&r.signature!==signature};
+}
+function setReviewCheck(key,index,checked){
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(key)||key>dateKey(new Date())||!Number.isInteger(index)||index<0||index>3)return;
+ const state=reviewState(key);state.checks[index]=!!checked;
+ data.dailyReviews={...(data.dailyReviews||{}),[key]:{checks:state.checks,signature:reviewSignature(key),updatedAt:new Date().toISOString()}};
+ saveData();renderDailyReview();renderCalendar();
+}
+function reviewStart(){
+ const keys=[data.accountOpening?.date,...(data.records||[]).map(r=>r.date),...(data.subscriptionCharges||[]).map(r=>r.date),...(data.accountMovements||[]).map(r=>r.date),...Object.keys(data.dailyReviews||{})].filter(k=>typeof k==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(k)&&k<=dateKey(new Date())).sort();
+ return keys[0]||dateKey(new Date());
+}
+function openReviewDate(key){
+ const d=parseDate(key);currentMonth=new Date(d.getFullYear(),d.getMonth(),1);calendarSelectedKey=key;render();activateTab("calendar");
+}
+function paintReview(container,key){
+ container.replaceChildren();if(key>dateKey(new Date())){container.hidden=true;return;}container.hidden=false;
+ const state=reviewState(key),count=state.checks.filter(Boolean).length;
+ const header=document.createElement("div");header.className="review-heading";
+ const title=document.createElement("strong"),status=document.createElement("span");title.textContent="帳務核對";status.textContent=state.done?"已核對":count+"/4";status.className=state.done?"review-complete":"";
+ header.append(title,status);container.append(header);
+ const progress=document.createElement("div");progress.className="review-progress";const fill=document.createElement("div");fill.style.width=count*25+"%";progress.append(fill);container.append(progress);
+ REVIEW_LABELS.forEach((name,i)=>{const label=document.createElement("label");label.className="review-check";const input=document.createElement("input");input.type="checkbox";input.checked=state.checks[i];input.onchange=()=>setReviewCheck(key,i,input.checked);label.append(input,document.createTextNode(name));container.append(label);});
+ const note=document.createElement("p");note.className="chart-caption";note.textContent=state.changed?"交易已變更，請重新核對。":state.done?"當日帳務核對完成。":"即使沒有消費，也可核對完成。請先檢查實際交易。";container.append(note);
+}
+function renderDailyReview(){
+ const today=dateKey(new Date());paintReview(document.getElementById("homeReviewChecks"),today);
+ const missing=document.getElementById("homeReviewMissing");missing.replaceChildren();
+ const start=reviewStart(),dates=[];const d=parseDate(today);d.setDate(d.getDate()-1);
+ for(let i=0;i<30&&dateKey(d)>=start;i++,d.setDate(d.getDate()-1)){const k=dateKey(d);if(!reviewState(k).done)dates.push(k);}
+ if(dates.length){const p=document.createElement("p");p.className="chart-caption";p.textContent="近30天尚有 "+dates.length+" 日未核對（不代表一定漏記）。";missing.append(p);
+ const row=document.createElement("div");row.className="review-missing-days";for(const k of dates.slice(0,5)){const b=document.createElement("button");b.className="secondary-btn";b.type="button";b.textContent=k.slice(5).replace("-","/");b.onclick=()=>openReviewDate(k);row.append(b);}missing.append(row);}
+}
+
 let calendarSelectedKey="",calendarMode="budget";
 function calendarDayData(day){
  const key=dateKey(day),records=(data.records||[]).filter(r=>r.date===key),charges=(data.subscriptionCharges||[]).filter(r=>r.date===key);
@@ -645,12 +688,14 @@ function renderCalendar(){
  btn.setAttribute("aria-label",d.key+"，日常預算 "+formatMoney(d.allowance)+"，實際支出 "+formatMoney(d.spent));
  const val=calendarMode==="spent"?d.spent:d.remaining,display=calendarMode==="spent"&&val===0?"—":formatMoney(val);
  btn.innerHTML='<span class="calendar-day-number">'+days[i].getDate()+'</span><span class="calendar-cell-amount">'+display+'</span><span class="calendar-dots">'+(d.plans.length?'<i class="dot-plan"></i>':'')+(d.fixed.length||d.charges.length?'<i class="dot-fixed"></i>':'')+(d.records.length?'<i class="dot-record"></i>':'')+'</span>';
+ if(d.key<=today&&d.key>=reviewStart()){const state=reviewState(d.key),mark=document.createElement("span");mark.className="calendar-review-mark "+(state.done?"complete":"pending");mark.textContent=state.done?"✓":"·";mark.title=state.done?"已核對":"未核對";btn.append(mark);btn.setAttribute("aria-label",btn.getAttribute("aria-label")+"，"+mark.title);}
  btn.onclick=()=>selectCalendarDate(d.key);container.append(btn);
  });
  const d=entries.find(x=>x.key===calendarSelectedKey),day=days[keys.indexOf(calendarSelectedKey)];
  document.getElementById("calendarSelectedTitle").textContent=(day.getMonth()+1)+"月"+day.getDate()+"日・星期"+["日","一","二","三","四","五","六"][day.getDay()];
  for(const [id,n] of [["calendarAllowance",d.allowance],["calendarActual",d.spent],["calendarRemaining",d.remaining],["calendarReserve",d.reserve]])document.getElementById(id).textContent=formatMoney(n);
  const status=document.getElementById("calendarStatus");status.textContent=d.over>0.01?"日常支出超出建議預算 "+formatMoney(d.over):d.key>today?"未來日期金額依目前規劃試算":"日常已用 "+formatMoney(d.ordinary)+"；另用存款 "+formatMoney(savingsExpenseTotal(d.records))+"。活動與存款支出不重複扣日常預算。";status.classList.toggle("calendar-over",d.over>0.01);
+ paintReview(document.getElementById("calendarReviewChecks"),d.key);
  const list=document.getElementById("calendarDayList");list.replaceChildren();
  function row(name,meta,amount,type){const el=document.createElement("div");el.className="calendar-detail-row";const marker=document.createElement("i");marker.className="dot-"+type;const left=document.createElement("div"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=name;sub.textContent=meta;right.textContent=formatMoney(amount);left.append(title,sub);el.append(marker,left,right);list.append(el);}
  for(const r of d.records)row(r.name,(isSavingsSpend(r)?"個人存款（預算外）":linkedFuture(r)?"活動沖銷 · "+linkedFuture(r).name:"日常支出")+" · "+paymentLabel(r.method)+(r.note?" · "+r.note:""),r.amount,"record");
@@ -827,7 +872,7 @@ function renderSavings(){
 ========================================================= */
 
 const PAGE_MAP={
- home:["pageSectionSummary","homeWeek","homeUpcoming","homeShortcuts"],
+ home:["pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
  budget:["pageSectionHero","pageSectionToday","budgetTrendCard","pageSectionWeekList"],
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
@@ -1290,6 +1335,7 @@ function render(){
     renderRecords();
     renderSavings();
     renderDesignCharts();
+    renderDailyReview();
     activateTab(currentTab,false);
 }
 
@@ -1325,7 +1371,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.3.1";
+const APP_VERSION="4.4.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
