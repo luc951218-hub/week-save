@@ -226,7 +226,7 @@ function persistLocal(){
     localStorage.setItem(cloudMetaKey, JSON.stringify({revision:cloudRevision,dirty:cloudDirty}));
 }
 function cloudStatus(message){
-    const el=document.getElementById("cloudSyncStatus");if(el)el.textContent=message;
+    const el=document.getElementById("cloudSyncStatus");if(el)el.textContent=message;const shortcut=document.getElementById("syncShortcut"),label=document.getElementById("syncShortcutText");if(shortcut&&label){const problem=/衝突|未完成|無法|失效|尚未同步|待同步/.test(message);shortcut.hidden=!problem;label.textContent=message+" · 前往同步設定";}
 }
 function saveData(){
     cloudDirty=true;persistLocal();
@@ -840,66 +840,48 @@ function renderSavings(){
 /* =========================================================
    分頁切換控制
 ========================================================= */
-function activateTab(page){
-    if(page!=="record")currentTab = page;
-    const pageMap = {
-        home: [
-            "pageSectionSummary", "pageSectionFunds",
-            "pageSectionHero",
-            "pageSectionToday",
-            "pageSectionRecords", "pageSectionAccounts"
-        ],
-        budget: [
-            "pageSectionHero",
-            "pageSectionBudgetPanel", "pageSectionSettlement",
-            "pageSectionWeekList",
-            "pageSectionCalendar",
-            "pageSectionFixed",
-            "pageSectionSavings"
-        ],
-        future: [
-            "pageSectionFuture"
-        ],
-        settings: [
-            "pageSectionSettings"
-        ]
-    };
 
-    const allSections = [
-        "pageSectionSummary",
-        "pageSectionBudgetPanel",
-        "pageSectionHero",
-        "pageSectionToday",
-        "pageSectionWeekList",
-        "pageSectionCalendar",
-        "pageSectionFixed",
-        "pageSectionFuture",
-        "pageSectionSavings",
-        "pageSectionRecords",
-        "pageSectionSettings", "pageSectionAccounts", "pageSectionFunds", "pageSectionSettlement"
-    ];
-
-    if(page === "record"){
-        openTransactionChooser();
-        return;
-    }
-
-    allSections.forEach(id => {
-        const el = document.getElementById(id);
-        if(el) el.classList.add("line-page-hidden");
-    });
-
-    const activeList = pageMap[page] || pageMap.home;
-    activeList.forEach(id => {
-        const el = document.getElementById(id);
-        if(el) el.classList.remove("line-page-hidden");
-    });
-
-    document.querySelectorAll(".line-nav-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.page === page);
-    });
-
-    window.scrollTo({top:0, behavior:"smooth"});
+const PAGE_MAP={
+ home:["pageSectionSummary","homeShortcuts"],
+ budget:["pageSectionHero","pageSectionToday","pageSectionWeekList"],
+ calendar:["pageSectionCalendar"],
+ budgetSetup:["pageSectionBudgetPanel"],
+ accounts:["pageSectionFunds","pageSectionAccounts"],
+ records:["pageSectionRecords"],
+ fixed:["pageSectionFixed"],
+ future:["pageSectionFuture"],
+ settlement:["pageSectionSettlement"],
+ savings:["pageSectionSavings"],
+ more:["moreMenu"],
+ settings:["pageSectionSettings"]
+};
+const PAGE_META={
+ home:["首頁","掌握今天與本月的預算"],budget:["預算","查看每週與每日可用金額"],calendar:["預算","查看當月日曆"],budgetSetup:["預算","設定月預算與預備金"],accounts:["帳戶","銀行、現金與信用卡"],records:["記帳紀錄","依消費月份查看支出"],fixed:["固定支出／訂閱","每月預先保留"],future:["未來支出","規劃尚未發生的花費"],settlement:["每月結算","依消費月份核對結餘"],savings:["預計存款","查看週結餘與存款規劃"],more:["更多","依用途找到功能"],settings:["設定與備份","管理資料、同步及更新"]
+};
+function setupPages(){
+ const content=document.getElementById("pageContent");
+ for(const id of new Set(Object.values(PAGE_MAP).flat())){const el=document.getElementById(id);if(el)content.append(el);}
+ const old=document.querySelector(".main-grid");if(old)old.hidden=true;
+ const release=document.querySelector(".release-panel");document.getElementById("pageSectionSettings").before(release);
+}
+function activateTab(page,scroll=true){
+ if(page==="record"){openTransactionChooser();return;}
+ if(!PAGE_MAP[page])page="home";currentTab=page;
+ const content=document.getElementById("pageContent"),active=PAGE_MAP[page];
+ for(const el of content.children)el.classList.toggle("line-page-hidden",!active.includes(el.id));
+ for(const id of active){const el=document.getElementById(id);if(el)content.append(el);}
+ const group=["budget","calendar","budgetSetup"].includes(page)?"budget":["home","accounts"].includes(page)?page:"more";
+ document.querySelectorAll(".line-nav-btn").forEach(btn=>{const selected=btn.dataset.page===group;btn.classList.toggle("active",selected);if(selected)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");});
+ document.getElementById("pageTitle").textContent=PAGE_META[page][0];
+ document.getElementById("pageSubtitle").textContent=PAGE_META[page][1];
+ document.getElementById("pageBack").hidden=group!=="more"||page==="more";
+ document.getElementById("budgetTabs").hidden=group!=="budget";
+ document.querySelectorAll("#budgetTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===page)));
+ document.querySelector(".header-actions").hidden=["accounts","more","settings"].includes(page);
+ document.querySelector(".release-panel").hidden=page!=="settings";
+ const cloud=document.getElementById("cloudSyncPanel");if(cloud)cloud.hidden=page!=="settings";
+ document.getElementById("releaseShortcut").hidden=page==="settings"||!document.getElementById("applyRelease")||document.getElementById("applyRelease").hidden;
+ if(scroll)window.scrollTo({top:0,behavior:"auto"});
 }
 
 /* =========================================================
@@ -1219,7 +1201,7 @@ function render(){
     renderFuture();
     renderRecords();
     renderSavings();
-    activateTab(currentTab);
+    activateTab(currentTab,false);
 }
 
 /* =========================================================
@@ -1236,6 +1218,7 @@ document.querySelectorAll(".modal").forEach(modal => {
 });
 
 // 啟動 App
+setupPages();
 installFeatureHelp();
 render();
 
@@ -1244,7 +1227,7 @@ setInterval(()=>{if(!document.querySelector(".modal.show"))render();},60000);
 const cloudPanel=document.createElement("div");cloudPanel.id="cloudSyncPanel";
 cloudPanel.style.cssText="margin:0 0 16px;padding:12px;background:#fff;border-radius:12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
 cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status">連線中…</span><button class="small-btn" type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" type="button" onclick="logoutCloud()">登出</button>';
-document.querySelector(".header").after(cloudPanel);
+document.querySelector(".release-panel").after(cloudPanel);cloudPanel.hidden=currentTab!=="settings";
 if(location.hostname==="week-save.luc951218.workers.dev"){
     refreshCloud();
     window.addEventListener("online",()=>refreshCloud());
@@ -1253,7 +1236,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.4.2";
+const APP_VERSION="3.5.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
@@ -1273,7 +1256,7 @@ async function checkRelease(manual=false){
         const v=await r.json();
         if(typeof v.version!=="string"||!/^\d+\.\d+\.\d+$/.test(v.version))throw Error("version");
         releaseAvailable=newerVersion(v.version,APP_VERSION);
-        apply.hidden=!releaseAvailable;
+        apply.hidden=!releaseAvailable;document.getElementById("releaseShortcut").hidden=!releaseAvailable||currentTab==="settings";
         status.textContent=releaseAvailable?"發現新版 V"+v.version+"（目前 V"+APP_VERSION+"）":"目前版本 V"+APP_VERSION+" · 已是最新版本";
         notes.textContent=releaseAvailable?String(v.notes||""):"";
     }catch{
