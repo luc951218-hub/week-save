@@ -54,6 +54,35 @@ function renderAccounts(){
  for(const id of ["recordMethod","fixedMethod"]){const sel=document.getElementById(id);for(const opt of sel.options)opt.textContent=paymentLabel(opt.value);}
 }
 
+
+/* Reusable expense names, stored in the existing private diary payload */
+const DEFAULT_EXPENSE_ITEMS=["早餐","午餐","晚餐","宵夜","飲料","交通","加油","日用品","購物","娛樂","學習","醫療","其他"];
+function expenseItems(){
+ const list=Array.isArray(data.expenseItems)?data.expenseItems:DEFAULT_EXPENSE_ITEMS;
+ return [...new Set(list.filter(x=>typeof x==="string"&&x.trim()).map(x=>x.trim().slice(0,40)))].slice(0,100);
+}
+function renderExpenseOptions(){
+ const box=document.getElementById("expenseOptions"),hidden=document.getElementById("recordName");if(!box||!hidden)return;
+ const selected=hidden.value;box.replaceChildren();
+ for(const name of expenseItems()){
+ const b=document.createElement("button");b.type="button";b.className="expense-option";b.textContent=name;b.setAttribute("aria-pressed",String(name===selected));
+ b.onclick=()=>{hidden.value=name;for(const el of box.children)el.setAttribute("aria-pressed",String(el===b));};box.append(b);
+ }
+ if(selected&&!expenseItems().includes(selected))hidden.value="";
+}
+function addExpenseItem(inputId,selectNow){
+ const input=document.getElementById(inputId),name=input.value.trim().slice(0,40);if(!name){input.focus();return;}
+ const list=expenseItems();if(!list.includes(name)){if(list.length>=100){alert("最多可設定100個項目");return;}data.expenseItems=[...list,name];saveData();}
+ input.value="";if(selectNow)document.getElementById("recordName").value=name;renderExpenseOptions();renderExpenseManager();
+}
+function renderExpenseManager(){
+ const box=document.getElementById("expenseItemManager");if(!box)return;box.replaceChildren();
+ for(const name of expenseItems()){
+ const row=document.createElement("div");row.className="saving-item";const label=document.createElement("span");label.textContent=name;
+ const b=document.createElement("button");b.type="button";b.className="small-btn delete";b.textContent="移除";b.onclick=()=>{const list=expenseItems();if(list.length===1){alert("至少保留一個項目");return;}if(!confirm("從選單移除「"+name+"」？歷史記帳不受影響。"))return;data.expenseItems=list.filter(x=>x!==name);saveData();renderExpenseManager();renderExpenseOptions();};row.append(label,b);box.append(row);
+ }
+}
+
 const DEFAULT_MONTHLY_BUDGET=15000, DEFAULT_RESERVE=1000;
 function budgetSettings(){const x=data.monthBudgets?.[monthKey()];return {budget:Number.isSafeInteger(x?.budget)&&x.budget>=0?x.budget:DEFAULT_MONTHLY_BUDGET,reserve:Number.isSafeInteger(x?.reserve)&&x.reserve>=0?x.reserve:DEFAULT_RESERVE};}
 function manualSavings(){return (data.savings||[]).filter(s=>s.month===monthKey()).reduce((sum,s)=>sum+Math.max(0,Number(s.amount)||0),0);}
@@ -781,6 +810,7 @@ function activateTab(page){
 function openRecordModal(){
     document.getElementById("recordDate").value = dateKey(new Date());
     document.getElementById("recordName").value = "";
+    document.getElementById("newExpenseItem").value="";renderExpenseOptions();
     document.getElementById("recordAmount").value = "";
     document.getElementById("recordNote").value = "";
     document.getElementById("recordMethod").value="unknown";
@@ -793,7 +823,7 @@ function saveRecord(){
     const amount = Number(document.getElementById("recordAmount").value);
     const note = document.getElementById("recordNote").value.trim();
 
-    if(!date || !name || amount <= 0){
+    if(!date || !name || !Number.isFinite(amount) || amount <= 0){
         alert("請完整填寫日期、項目與金額");
         return;
     }
@@ -1076,6 +1106,8 @@ function escapeAttribute(str){ return escapeHTML(str); }
 ========================================================= */
 function render(){
     renderHeader();
+    renderExpenseManager();
+    if(!document.getElementById("recordModal").classList.contains("show"))renderExpenseOptions();
     renderAccounts();
     renderBudgetSettings();
     renderSummary();
@@ -1108,7 +1140,7 @@ render();
 
 // 每分鐘自動對齊時間狀態
 setInterval(()=>{if(!document.querySelector(".modal.show"))render();},60000);
-const cloudPanel=document.createElement("div");
+const cloudPanel=document.createElement("div");cloudPanel.id="cloudSyncPanel";
 cloudPanel.style.cssText="margin:0 0 16px;padding:12px;background:#fff;border-radius:12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
 cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status">連線中…</span><button class="small-btn" type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" type="button" onclick="logoutCloud()">登出</button>';
 document.querySelector(".header").after(cloudPanel);
@@ -1120,7 +1152,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.2.0";
+const APP_VERSION="3.2.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
