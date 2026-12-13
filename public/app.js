@@ -162,11 +162,11 @@ function expenseItems(){
 function renderExpenseOptions(){
  const box=document.getElementById("expenseOptions"),hidden=document.getElementById("recordName");if(!box||!hidden)return;
  const selected=hidden.value;box.replaceChildren();
- for(const name of expenseItems()){
+ for(const name of [...new Set([...expenseItems(),...(editingRecordId&&selected?[selected]:[])])]){
  const b=document.createElement("button");b.type="button";b.className="expense-option";b.textContent=name;b.setAttribute("aria-pressed",String(name===selected));
  b.onclick=()=>{hidden.value=name;for(const el of box.children)el.setAttribute("aria-pressed",String(el===b));};box.append(b);
  }
- if(selected&&!expenseItems().includes(selected))hidden.value="";
+ if(selected&&!editingRecordId&&!expenseItems().includes(selected))hidden.value="";
 }
 function addExpenseItem(inputId,selectNow){
  const input=document.getElementById(inputId),name=input.value.trim().slice(0,40);if(!name){input.focus();return;}
@@ -386,7 +386,7 @@ function futureSchedule(){return allocateFutureSchedule(getMonthDays().map(dateK
 function renderRecordFutureOptions(){
  const select=document.getElementById("recordFutureId"),key=document.getElementById("recordDate").value.slice(0,7),old=select.value;
  select.replaceChildren(new Option("一般日常支出",""));
- for(const item of (data.futureExpenses||[]).filter(x=>String(x.date).slice(0,7)===key&&!x.closed))select.append(new Option(item.name+"｜"+item.date,item.id));
+ for(const item of (data.futureExpenses||[]).filter(x=>String(x.date).slice(0,7)===key&&(!x.closed||((data.records||[]).find(r=>r.id===editingRecordId)?.futureId===x.id))))select.append(new Option(item.name+"｜"+item.date,item.id));
  if([...select.options].some(x=>x.value===old))select.value=old;
 }
 function closeFuturePlan(id){const item=data.futureExpenses.find(x=>x.id===id);if(!item)return;if(!confirm(item.closed?"重新開啟規劃？":"確認已登錄實際支出？未使用預留將釋回本月預算。"))return;item.closed=!item.closed;saveData();render();}
@@ -784,7 +784,7 @@ function renderRecords(){
             </div>
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="record-amount">-${formatMoney(record.amount)}</div>
-                <button class="small-btn delete" onclick="deleteRecord('${record.id}')">×</button>
+                <button type="button" class="small-btn record-edit" onclick="editRecord('${escapeAttribute(record.id)}')" aria-label="編輯記帳">編輯</button><button type="button" class="small-btn delete" onclick="deleteRecord('${escapeAttribute(record.id)}')" aria-label="刪除記帳">刪除</button>
             </div>
         `;
         container.appendChild(div);
@@ -872,7 +872,26 @@ function activateTab(page,scroll=true){
 /* =========================================================
    MODAL 動作與事件處理
 ========================================================= */
+let editingRecordId=null;
+function editRecord(id){
+ const r=(data.records||[]).find(x=>x.id===id);if(!r)return;
+ openRecordModal();editingRecordId=id;
+ document.getElementById("recordDialogTitle").textContent="編輯記帳";
+ document.getElementById("recordSaveBtn").textContent="儲存修改";
+ document.getElementById("recordDate").value=r.date;
+ document.getElementById("recordName").value=r.name;renderExpenseOptions();
+ document.getElementById("recordAmount").value=r.amount;
+ document.getElementById("recordNote").value=r.note||"";
+ document.getElementById("recordMethod").value=["bank","debit","credit","cash"].includes(r.method)?r.method:"unknown";
+ document.getElementById("recordBudgetSource").value=isSavingsSpend(r)?"savings":"monthly";
+ renderRecordFutureOptions();
+ document.getElementById("recordFutureId").value=linkedFuture(r)?r.futureId:"";
+ updateRecordBudgetSource();
+}
 function openRecordModal(){
+ editingRecordId=null;
+ document.getElementById("recordDialogTitle").textContent="快速記帳";
+ document.getElementById("recordSaveBtn").textContent="儲存記帳";
     document.getElementById("recordDate").value = dateKey(new Date());
     document.getElementById("recordName").value = "";
     document.getElementById("newExpenseItem").value="";renderExpenseOptions();
@@ -906,6 +925,7 @@ function matchFutureCandidates(items,date,name,amount,selected=""){
  return result.sort((a,b)=>b.score-a.score||a.item.date.localeCompare(b.item.date));
 }
 let pendingBudgetRecord=null,budgetMatchChoices=[];
+function matchRemaining(item,detail=null){const old=(data.records||[]).find(r=>r.id===pendingBudgetRecord?.id&&r.futureId===item.id&&String(r.date).slice(0,7)===String(item.date).slice(0,7)&&!isSavingsSpend(r));const plan=Math.max(0,Number(item.total||0)-v2FutureSpentForItem(item)+(old?Number(old.amount):0));return detail?Math.min(plan,Math.max(0,Number(detail.amount)-detailSpent(item,detail)+(old?.futureDetailId===detailKey(detail)?Number(old.amount):0))):plan;}
 function showBudgetMatch(record){
  const candidates=matchFutureCandidates(data.futureExpenses||[],record.date,record.name,record.amount,record.futureId);
  if(!candidates.length)return false;
@@ -916,7 +936,7 @@ function showBudgetMatch(record){
  const label=document.createElement("label");label.className="budget-match-choice";
  const input=document.createElement("input");input.type="radio";input.name="budgetMatch";input.value=String(i);input.checked=i===0;input.onchange=renderBudgetMatchPreview;
  const text=document.createElement("span"),title=document.createElement("strong"),sub=document.createElement("small");
- title.textContent=item.name+(detail?" / "+detail.name:" / 不指定細項");sub.textContent=item.date+" · 尚可沖銷 "+formatMoney(detail?Math.min(futureRemainingForItem(item),Math.max(0,Number(detail.amount)-detailSpent(item,detail))):futureRemainingForItem(item));
+ title.textContent=item.name+(detail?" / "+detail.name:" / 不指定細項");sub.textContent=item.date+" · 尚可沖銷 "+formatMoney(matchRemaining(item,detail));
  text.append(title,sub);label.append(input,text);container.append(label);
  });
  renderBudgetMatchPreview();document.getElementById("budgetMatchModal").classList.add("show");return true;
@@ -924,11 +944,11 @@ function showBudgetMatch(record){
 function renderBudgetMatchPreview(){
  const choice=document.querySelector('input[name="budgetMatch"]:checked'),c=choice&&budgetMatchChoices[Number(choice.value)],r=pendingBudgetRecord;
  if(!c||!r)return;
- const remaining=futureRemainingForItem(c.item),detailRemaining=c.detail?Math.max(0,Number(c.detail.amount)-detailSpent(c.item,c.detail)):remaining;
+ const remaining=matchRemaining(c.item),detailRemaining=c.detail?matchRemaining(c.item,c.detail):remaining;
  const applied=Math.min(r.amount,remaining),detailOver=Math.max(0,r.amount-detailRemaining),planOver=Math.max(0,r.amount-remaining);
  document.getElementById("budgetMatchPreview").textContent="活動預留沖銷 "+formatMoney(applied)+"；活動剩餘 "+formatMoney(Math.max(0,remaining-r.amount))+(detailOver&&c.detail?"。細項超出 "+formatMoney(detailOver)+"，優先由活動其他預留吸收":"")+(planOver?"。活動總額超支 "+formatMoney(planOver)+"，重新分配生活預算":"")+"。";
 }
-function commitBudgetRecord(record){data.records.push(record);pendingBudgetRecord=null;budgetMatchChoices=[];saveData();closeModal("budgetMatchModal");closeModal("recordModal");render();}
+function commitBudgetRecord(record){const index=data.records.findIndex(r=>r.id===record.id);if(editingRecordId&&index<0){alert("原紀錄已不存在，請重新開啟");return;}if(index>=0)data.records[index]=record;else data.records.push(record);editingRecordId=null;pendingBudgetRecord=null;budgetMatchChoices=[];saveData();closeModal("budgetMatchModal");closeModal("recordModal");render();}
 function confirmBudgetMatch(usePlan){
  const r=pendingBudgetRecord;if(!r)return;
  if(usePlan){const choice=document.querySelector('input[name="budgetMatch"]:checked'),c=choice&&budgetMatchChoices[Number(choice.value)];if(!c)return;const current=(data.futureExpenses||[]).find(x=>x.id===c.item.id&&!x.closed);if(!current){alert("規劃已變更，請重新確認");closeModal("budgetMatchModal");return;}r.futureId=current.id;r.futureDetailId=c.detail?detailKey(c.detail):"";}
@@ -947,9 +967,10 @@ function saveRecord(){
         return;
     }
 
-    const record={id:crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value};
+    const original=editingRecordId?(data.records||[]).find(r=>r.id===editingRecordId):null;if(editingRecordId&&!original){alert("原紀錄已不存在");return;}
+    const record={...(original||{}),id:original?.id||crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value,futureDetailId:""};
     record.budgetSource=document.getElementById("recordBudgetSource").value==="savings"?"savings":"monthly";
-    if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";}else if(showBudgetMatch(record))return;
+    if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";}else if(original){if(record.futureId&&record.futureId===original.futureId&&date.slice(0,7)===original.date.slice(0,7)){record.futureDetailId=original.futureDetailId||"";}else if(record.futureId&&showBudgetMatch(record))return;}else if(showBudgetMatch(record))return;
     commitBudgetRecord(record);
 }
 
@@ -1304,7 +1325,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.3.0";
+const APP_VERSION="4.3.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
