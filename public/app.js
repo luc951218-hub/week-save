@@ -860,11 +860,11 @@ function renderFixedExpenses(){
         div.innerHTML = `
             <div>
                 <div class="saving-name">${escapeHTML(item.name)}</div>
-                <div style="font-size:11px;color:#6e6e73">每月1日預留 · ${item.payDay || 1} 號續訂 · ${escapeHTML(paymentLabel(item.method))}</div>
+                <div style="font-size:11px;color:#6e6e73">每月1日預留 · ${item.payDay || 1} 號續訂 · ${escapeHTML(paymentLabel(item.method))} · ${(data.subscriptionCharges||[]).some(x=>x.fixedId===item.id&&x.month===monthKey())?"已確認扣款":"尚未確認扣款"}</div>
             </div>
             <div style="display:flex;align-items:center;gap:9px">
                 <div class="fixed-amount">-${formatMoney(item.amount)}</div>
-                <button class="small-btn" onclick="confirmFixedCharge('${item.id}')">${(data.subscriptionCharges||[]).some(x=>x.fixedId===item.id&&x.month===monthKey())?"取消確認":"確認扣款"}</button><button class="small-btn delete" onclick="deleteFixed('${item.id}')">停用</button>
+                <button class="small-btn" onclick="editFixed('${escapeAttribute(item.id)}')">編輯</button><button class="small-btn" onclick="confirmFixedCharge('${item.id}')">${(data.subscriptionCharges||[]).some(x=>x.fixedId===item.id&&x.month===monthKey())?"取消確認":"確認扣款"}</button><button class="small-btn delete" onclick="deleteFixed('${item.id}')">停用</button>
             </div>
         `;
         container.appendChild(div);
@@ -1168,7 +1168,22 @@ function deleteRecord(id){
     render();
 }
 
+let editingFixedId=null;
+function editFixed(id){
+ const r=(data.fixedExpenses||[]).find(x=>x.id===id);if(!r)return;
+ openFixedModal();editingFixedId=id;
+ document.getElementById("fixedDialogTitle").textContent="編輯固定支出 / 訂閱";
+ document.getElementById("fixedName").value=r.name;
+ document.getElementById("fixedAmount").value=r.amount;
+ document.getElementById("fixedPayDay").value=r.payDay||1;
+ document.getElementById("fixedMethod").value=["bank","cash","credit","debit"].includes(r.method)?r.method:"unknown";
+ document.getElementById("fixedStart").value=monthKey();
+ document.getElementById("fixedEditNote").hidden=false;
+}
 function openFixedModal(){
+    editingFixedId=null;
+    document.getElementById("fixedDialogTitle").textContent="新增固定支出 / 訂閱";
+    document.getElementById("fixedEditNote").hidden=true;
     document.getElementById("fixedName").value = "";
     document.getElementById("fixedAmount").value = "";
     document.getElementById("fixedPayDay").value = "1";
@@ -1186,12 +1201,20 @@ function saveFixed(){
         return;
     }
 
-    data.fixedExpenses.push({
-        id: Date.now().toString(),
-        name,
-        amount,
-        payDay: Math.min(31, Math.max(1, payDay)), method:document.getElementById("fixedMethod").value, startMonth:document.getElementById("fixedStart").value||monthKey()
-    });
+    const start=document.getElementById("fixedStart").value||monthKey(),method=document.getElementById("fixedMethod").value;
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)||!Number.isFinite(amount)||!Number.isInteger(payDay)||payDay<1||payDay>31){alert("請確認金額、扣款日及生效月份");return;}
+    const fields={name,amount,payDay,method,startMonth:start};
+    if(editingFixedId){
+      const original=data.fixedExpenses.find(x=>x.id===editingFixedId);if(!original){alert("原項目不存在");return;}
+      if((original.startMonth&&start<original.startMonth)||(original.endMonth&&start>=original.endMonth)){alert("生效月份須在原訂閱有效期間內");return;}
+      const charges=(data.subscriptionCharges||[]).filter(x=>x.fixedId===original.id);
+      if(charges.some(x=>x.month>=start)){
+        alert("此月份或後續月份已有確認扣款。請選擇最後一筆已確認扣款之後的生效月份，或先核對並取消錯誤扣款。");return;
+      }
+      if(original.startMonth===start){Object.assign(original,fields);}
+      else{const end=original.endMonth;original.endMonth=start;data.fixedExpenses.push({...fields,id:crypto.randomUUID(),...(end?{endMonth:end}:{})});}
+    }else data.fixedExpenses.push({...fields,id:crypto.randomUUID()});
+    editingFixedId=null;
 
     saveData();
     closeModal("fixedModal");
@@ -1514,7 +1537,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.7.0";
+const APP_VERSION="4.7.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
