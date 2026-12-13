@@ -4,12 +4,12 @@
 ========================================================= */
 
 /* Confirmed account movements, separate from budget expenses */
-function paymentLabel(method){return ({unknown:"未分類",credit:data.accountOpening?.creditName||"信用卡",bank:data.accountOpening?.bankName||"銀行帳戶",cash:"現金"})[method]||"未分類";}
+function paymentLabel(method){return ({unknown:"未分類",credit:data.accountOpening?.creditName||"信用卡",bank:data.accountOpening?.bankName||"銀行帳戶",debit:"中信簽帳金融卡",cash:"現金"})[method]||"未分類";}
 function fixedForMonth(key=monthKey()){return (data.fixedExpenses||[]).filter(x=>(!x.startMonth||x.startMonth<=key)&&(!x.endMonth||key<x.endMonth));}
 function fixedChargeDate(item,key){const [y,m]=key.split("-").map(Number);return dateKey(new Date(y,m-1,Math.min(new Date(y,m,0).getDate(),Math.max(1,Number(item.payDay)||1))));}
 function cardDue(date){const [y,m,d]=date.split("-").map(Number),o=data.accountOpening;if(!o)return "";const cutoff=o.cutoff||12;return dateKey(new Date(y,m+(d>cutoff?1:0),o.payDay||1));}
 function validActualDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&dateKey(parseDate(date))===date&&date<=dateKey(new Date());}
-function accountEntries(){return [...(data.records||[]).filter(r=>["bank","cash","credit"].includes(r.method)).map(r=>({...r,type:r.method})),...(data.subscriptionCharges||[]).map(r=>({...r,type:r.method})),...(data.accountMovements||[])];}
+function accountEntries(){return [...(data.records||[]).filter(r=>["bank","cash","credit","debit"].includes(r.method)).map(r=>({...r,type:r.method})),...(data.subscriptionCharges||[]).map(r=>({...r,type:r.method})),...(data.accountMovements||[])];}
 function setOpeningBalances(){
  const old=data.accountOpening;
  if(old&&!confirm("重新設定會依新期初重算帳戶，但不刪除交易。確定？"))return;
@@ -17,28 +17,41 @@ function setOpeningBalances(){
  for(const [k,label,def] of [["bankName","銀行帳戶名稱","銀行帳戶"],["creditName","信用卡名稱","信用卡"],["date","期初日期（當日交易前的餘額）YYYY-MM-DD",dateKey(new Date())]]){
  const v=prompt(label,old?.[k]||def);if(v===null)return;if(!v.trim()){alert("請填寫資料");return;}result[k]=v.trim();}
  if(!validActualDate(result.date)){alert("日期無效");return;}
- for(const [k,label,def,max] of [["cutoff","每月結帳日",12,28],["payDay","次月繳款日",1,28],["bank","銀行餘額（元）",0,Infinity],["cash","現金餘額（元）",0,Infinity],["credit","未清償卡費含未出帳（元）",0,Infinity]]){
+ for(const [k,label,def,max] of [["cutoff","每月結帳日",12,28],["payDay","次月繳款日",1,28],["bank","主要銀行餘額（元）",0,Infinity],["debit","中信銀行期初餘額（元）",0,Infinity],["cash","現金餘額（元）",0,Infinity],["credit","未清償卡費含未出帳（元）",0,Infinity]]){
  const v=prompt(label,String(old?.[k]??def));if(v===null)return;const n=Number(v);if(!v.trim()||!Number.isFinite(n)||n<0||n>max||(max===28&&(!Number.isInteger(n)||n<1))){alert("金額或日期無效");return;}result[k]=n;}
  data.accountOpening=result;saveData();render();
 }
 
+function setDebitOpening(){
+ const o=data.accountOpening;if(!o){setOpeningBalances();return;}
+ const value=prompt("中信銀行餘額：請輸入 "+o.date+" 當日交易前的期初金額",String(o.debit??""));if(value===null)return;
+ const n=Number(value);if(!value.trim()||!Number.isFinite(n)||n<0){alert("請輸入有效金額");return;}o.debit=n;saveData();render();
+}
 function openTransactionChooser(){document.getElementById("transactionChooser").classList.add("show");}
 function chooseTransaction(kind){
  closeModal("transactionChooser");
  if(kind==="expense"){openRecordModal();return;}
  openAccountMovement(kind);
 }
+function movementAccountLabel(k){return k==="debit"?"中信銀行":paymentLabel(k);}
 function renderMovementImpact(){
- const type=document.getElementById("movementType").value,bank=paymentLabel("bank"),credit=paymentLabel("credit");
- const messages={income:bank+" 增加；生活預算不變。",withdraw:bank+" 減少，現金增加；總資產及生活預算不變。",deposit:"現金減少，"+bank+" 增加；總資產及生活預算不變。",payment:bank+" 減少，"+credit+" 待繳金額減少；不重複扣生活預算。"};
- document.getElementById("movementImpact").textContent=messages[type]||"";
+ const type=document.getElementById("movementType").value,from=document.getElementById("movementFrom").value,to=document.getElementById("movementTo").value;
+ document.getElementById("movementFromGroup").hidden=type==="income";
+ document.getElementById("movementToGroup").hidden=type==="payment";
+ document.getElementById("movementImpact").textContent=type==="income"?movementAccountLabel(to)+" 增加；生活預算不變。":type==="payment"?movementAccountLabel(from)+" 減少、信用卡負債減少；生活預算不變。":movementAccountLabel(from)+" → "+movementAccountLabel(to)+"；總資產及生活預算不變。";
 }
-
-function openAccountMovement(kind="all"){const select=document.getElementById("movementType");const allowed=kind==="transfer"?["withdraw","deposit"]:kind==="income"?["income"]:kind==="payment"?["payment"]:["income","withdraw","deposit","payment"];for(const opt of select.options){opt.hidden=!allowed.includes(opt.value);opt.disabled=!allowed.includes(opt.value);}select.value=allowed[0];renderMovementImpact();document.getElementById("movementDate").value=dateKey(new Date());document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");}
+function openAccountMovement(kind="all"){
+ const select=document.getElementById("movementType"),allowed=kind==="transfer"?["transfer"]:kind==="income"?["income"]:kind==="payment"?["payment"]:["income","transfer","payment"];
+ for(const opt of select.options){opt.hidden=!allowed.includes(opt.value);opt.disabled=!allowed.includes(opt.value);}
+ select.value=allowed[0];document.getElementById("movementFrom").value="bank";document.getElementById("movementTo").value=kind==="transfer"?"debit":"bank";renderMovementImpact();
+ document.getElementById("movementDate").value=dateKey(new Date());document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");
+}
 function saveAccountMovement(){
- const date=document.getElementById("movementDate").value,type=document.getElementById("movementType").value,amount=Number(document.getElementById("movementAmount").value),note=document.getElementById("movementNote").value.trim();
- if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0){alert("請輸入有效日期及金額");return;}
- (data.accountMovements??=[]).push({id:crypto.randomUUID(),date,type,amount,note});saveData();closeModal("accountModal");render();
+ const date=document.getElementById("movementDate").value,type=document.getElementById("movementType").value,amount=Number(document.getElementById("movementAmount").value),note=document.getElementById("movementNote").value.trim(),from=document.getElementById("movementFrom").value,to=document.getElementById("movementTo").value;
+ if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0||!["income","transfer","payment"].includes(type)){alert("請輸入有效日期及金額");return;}
+ if(type==="transfer"&&from===to){alert("轉出與轉入帳戶不可相同");return;}
+ if(type==="payment"&&from==="cash"){alert("請選擇銀行扣款帳戶");return;}
+ (data.accountMovements??=[]).push({id:crypto.randomUUID(),date,type,amount,note,from,to});saveData();closeModal("accountModal");render();
 }
 function deleteMovement(id){if(!confirm("刪除這筆帳戶流水？"))return;data.accountMovements=(data.accountMovements||[]).filter(x=>x.id!==id);saveData();render();}
 function confirmFixedCharge(id){
@@ -48,7 +61,7 @@ function confirmFixedCharge(id){
  else{
  const date=prompt("實際刷卡／扣款日期",fixedChargeDate(item,key));if(date===null)return;
  if(!validActualDate(date)||date.slice(0,7)!==key){alert("請輸入本月已發生的日期");return;}
- let method=item.method;if(!["credit","bank","cash"].includes(method)){method=prompt("付款方式：credit 信用卡、bank 銀行、cash 現金","credit");if(!["credit","bank","cash"].includes(method))return;}
+ let method=item.method;if(!["credit","bank","cash","debit"].includes(method)){method=prompt("付款方式：credit 信用卡、bank 銀行、cash 現金、debit 中信簽帳卡","credit");if(!["credit","bank","cash","debit"].includes(method))return;}
  data.subscriptionCharges=[...list,{id:crypto.randomUUID(),fixedId:id,month:key,date,name:item.name,amount:Number(item.amount),method}];}
  saveData();render();
 }
@@ -56,18 +69,19 @@ function confirmFixedCharge(id){
 /* Virtual card reserve is derived, never a second expense or a bank transfer. */
 function fundTotals(){
  const o=data.accountOpening;if(!o)return null;
- const t={bank:Number(o.bank)||0,cash:Number(o.cash)||0,credit:Number(o.credit)||0},today=dateKey(new Date());
+ const t={bank:Number(o.bank)||0,cash:Number(o.cash)||0,debit:Number(o.debit)||0,credit:Number(o.credit)||0},today=dateKey(new Date());
  for(const r of accountEntries().filter(x=>x.date>=o.date&&x.date<=today)){
  const n=Number(r.amount)||0;
- switch(r.type){case "bank":t.bank-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t.bank+=n;break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t.bank-=n;t.credit-=n;break;}
+ switch(r.type){case "bank":t.bank-=n;break;case "debit":t.debit-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t[r.to||"bank"]+=n;break;case "transfer":if(["bank","debit","cash"].includes(r.from)&&["bank","debit","cash"].includes(r.to)){t[r.from]-=n;t[r.to]+=n;}break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t[r.from||"bank"]-=n;t.credit-=n;break;}
  }return t;
 }
 function renderFunds(){
  const t=fundTotals(),set=(id,n)=>document.getElementById(id).textContent=t?formatMoney(n):"未設定";
- set("fundNet",t?t.bank+t.cash-t.credit:0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank-Math.max(0,t.credit):0);
+ set("fundNet",t?t.bank+t.debit+t.cash-t.credit:0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
  const warning=document.getElementById("fundWarning");
- warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
- if(t&&(data.records||[]).some(r=>r.date>=data.accountOpening.date&&r.date<=dateKey(new Date())&&!["bank","cash","credit"].includes(r.method)))warning.textContent+=" 有未分類支出未納入帳戶餘額，請核對。";
+ warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank+t.debit<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank-t.debit)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
+ if(t&&data.accountOpening.debit===undefined){document.getElementById("fundDebit").textContent="待設定";warning.textContent+=" 中信期初餘額尚未設定，目前淨資金僅為暫估。";}
+ if(t&&(data.records||[]).some(r=>r.date>=data.accountOpening.date&&r.date<=dateKey(new Date())&&!["bank","cash","credit","debit"].includes(r.method)))warning.textContent+=" 有未分類支出未納入帳戶餘額，請核對。";
 }
 function settlementData(key){
  const x=data.monthBudgets?.[key],budget=Number.isSafeInteger(x?.budget)&&x.budget>=0?x.budget:DEFAULT_MONTHLY_BUDGET;
@@ -76,7 +90,7 @@ function settlementData(key){
  const regular=records.reduce((n,r)=>n+(Number(r.amount)||0),0),confirmed=charges.reduce((n,r)=>n+(Number(r.amount)||0),0);
  const pending=fixed.filter(r=>!ids.has(r.id)).reduce((n,r)=>n+(Number(r.amount)||0),0);
  const credit=[...records,...charges].filter(r=>r.method==="credit").reduce((n,r)=>n+(Number(r.amount)||0),0);
- const unknown=records.filter(r=>!["bank","cash","credit"].includes(r.method)).length;
+ const unknown=records.filter(r=>!["bank","cash","credit","debit"].includes(r.method)).length;
  return {budget,regular,confirmed,pending,credit,unknown,net:budget-regular-confirmed-pending};
 }
 function settlementSignature(x){return JSON.stringify(x);}
@@ -102,17 +116,14 @@ function renderSettlement(){
 }
 
 function renderAccounts(){
- const o=data.accountOpening,today=dateKey(new Date()),entries=accountEntries().filter(r=>r.date<=today),totals={bank:0,cash:0,credit:0};
- if(o){for(const k of Object.keys(totals))totals[k]=Number(o[k])||0;for(const r of entries.filter(x=>x.date>=o.date)){const n=Number(r.amount)||0;
- if(r.type==="bank")totals.bank-=n;if(r.type==="cash")totals.cash-=n;if(r.type==="credit")totals.credit+=n;if(r.type==="income")totals.bank+=n;
- if(r.type==="withdraw"){totals.bank-=n;totals.cash+=n;}if(r.type==="deposit"){totals.bank+=n;totals.cash-=n;}if(r.type==="payment"){totals.bank-=n;totals.credit-=n;}}}
+ const o=data.accountOpening,today=dateKey(new Date()),entries=accountEntries().filter(r=>r.date<=today),totals=fundTotals();
  const put=(box,str,action)=>{const row=document.createElement("div");row.className="saving-item";const span=document.createElement("span");span.textContent=str;row.append(span);if(action){const b=document.createElement("button");b.className="small-btn delete";b.textContent="×";b.onclick=action;row.append(b);}box.append(row);};
  const balances=document.getElementById("accountBalances");balances.replaceChildren();
- for(const [k,label] of [["bank",paymentLabel("bank")],["cash","現金"],["credit",paymentLabel("credit")+" 未清償"]])put(balances,label+"："+(o?formatMoney(totals[k]):"未設定"));
+ for(const [k,label] of [["bank",paymentLabel("bank")],["debit","中信銀行"],["cash","現金"],["credit",paymentLabel("credit")+" 未清償"]])put(balances,label+"："+(o&&(k!=="debit"||o.debit!==undefined)?formatMoney(totals[k]):"未設定"));
  const cycles=document.getElementById("cardCycles");cycles.replaceChildren();if(o){const amounts={};for(const r of entries.filter(x=>x.type==="credit")){const due=cardDue(r.date);amounts[due]=(amounts[due]||0)+Number(r.amount||0);}put(cycles,"每月 "+o.cutoff+" 日結帳，次月 "+o.payDay+" 日繳款（估算）");for(const [due,n] of Object.entries(amounts).sort((a,b)=>b[0].localeCompare(a[0])))put(cycles,due+" 帳期已記錄刷卡："+formatMoney(n));}
  put(cycles,"帳期金額不代表未繳帳單；期初卡費未分期，實際以銀行帳單為準。繳款請記帳戶流水。");
- const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費"};
- for(const r of (data.accountMovements||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)))put(mov,r.date+" · "+(names[r.type]||"流水")+" · "+formatMoney(r.amount)+(r.note?" · "+r.note:""),()=>deleteMovement(r.id));
+ const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費",transfer:"資金轉移"};
+ for(const r of (data.accountMovements||[]).slice().sort((a,b)=>b.date.localeCompare(a.date)))put(mov,r.date+" · "+(names[r.type]||"流水")+(r.type==="transfer"?" "+movementAccountLabel(r.from)+" → "+movementAccountLabel(r.to):r.type==="payment"?" "+movementAccountLabel(r.from||"bank"):r.type==="income"?" "+movementAccountLabel(r.to||"bank"):"")+" · "+formatMoney(r.amount)+(r.note?" · "+r.note:""),()=>deleteMovement(r.id));
  for(const id of ["recordMethod","fixedMethod"]){const sel=document.getElementById(id);for(const opt of sel.options)opt.textContent=paymentLabel(opt.value);}
 }
 
@@ -1216,7 +1227,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.3.1";
+const APP_VERSION="3.4.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
