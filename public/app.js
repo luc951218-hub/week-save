@@ -39,6 +39,55 @@ function confirmFixedCharge(id){
  data.subscriptionCharges=[...list,{id:crypto.randomUUID(),fixedId:id,month:key,date,name:item.name,amount:Number(item.amount),method}];}
  saveData();render();
 }
+
+/* Virtual card reserve is derived, never a second expense or a bank transfer. */
+function fundTotals(){
+ const o=data.accountOpening;if(!o)return null;
+ const t={bank:Number(o.bank)||0,cash:Number(o.cash)||0,credit:Number(o.credit)||0},today=dateKey(new Date());
+ for(const r of accountEntries().filter(x=>x.date>=o.date&&x.date<=today)){
+ const n=Number(r.amount)||0;
+ switch(r.type){case "bank":t.bank-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t.bank+=n;break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t.bank-=n;t.credit-=n;break;}
+ }return t;
+}
+function renderFunds(){
+ const t=fundTotals(),set=(id,n)=>document.getElementById(id).textContent=t?formatMoney(n):"未設定";
+ set("fundNet",t?t.bank+t.cash-t.credit:0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank-Math.max(0,t.credit):0);
+ const warning=document.getElementById("fundWarning");
+ warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
+ if(t&&(data.records||[]).some(r=>r.date>=data.accountOpening.date&&r.date<=dateKey(new Date())&&!["bank","cash","credit"].includes(r.method)))warning.textContent+=" 有未分類支出未納入帳戶餘額，請核對。";
+}
+function settlementData(key){
+ const x=data.monthBudgets?.[key],budget=Number.isSafeInteger(x?.budget)&&x.budget>=0?x.budget:DEFAULT_MONTHLY_BUDGET;
+ const records=(data.records||[]).filter(r=>String(r.date).slice(0,7)===key),charges=(data.subscriptionCharges||[]).filter(r=>r.month===key);
+ const fixed=fixedForMonth(key),ids=new Set(charges.map(r=>r.fixedId));
+ const regular=records.reduce((n,r)=>n+(Number(r.amount)||0),0),confirmed=charges.reduce((n,r)=>n+(Number(r.amount)||0),0);
+ const pending=fixed.filter(r=>!ids.has(r.id)).reduce((n,r)=>n+(Number(r.amount)||0),0);
+ const credit=[...records,...charges].filter(r=>r.method==="credit").reduce((n,r)=>n+(Number(r.amount)||0),0);
+ const unknown=records.filter(r=>!["bank","cash","credit"].includes(r.method)).length;
+ return {budget,regular,confirmed,pending,credit,unknown,net:budget-regular-confirmed-pending};
+}
+function settlementSignature(x){return JSON.stringify(x);}
+function confirmSettlement(){
+ const key=monthKey(),now=dateKey(new Date()).slice(0,7),x=settlementData(key);
+ if(key>=now){alert("月份結束後才能確認結算");return;}
+ if(x.pending>0){alert("仍有未確認的固定支出，請先核對扣款");return;}
+ if(!confirm("確認 "+key+" 生活費結餘 "+formatMoney(x.net)+"？請先確認當月支出及帳單完整。此操作不會轉帳。"))return;
+ data.monthSettlements={...(data.monthSettlements||{}),[key]:{signature:settlementSignature(x),net:x.net,confirmedAt:new Date().toISOString()}};saveData();render();
+}
+function renderSettlement(){
+ const key=monthKey(),x=settlementData(key),now=dateKey(new Date()).slice(0,7),saved=data.monthSettlements?.[key],valid=saved?.signature===settlementSignature(x),box=document.getElementById("settlementRows");
+ const row=(parent,label,value)=>{const div=document.createElement("div");div.className="settlement-row";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;div.append(a,b);parent.append(div);};
+ box.replaceChildren();document.getElementById("settlementMonth").textContent=key+" · 依消費月份計算";
+ for(const [label,n] of [["每月生活費預算",x.budget],["一般支出（含刷卡）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
+ document.getElementById("settlementNet").textContent=formatMoney(x.net);
+ document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
+ document.getElementById("settlementNote").textContent="含未動用預備金；繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
+ const btn=document.getElementById("settlementConfirm");btn.disabled=key>=now||x.pending>0||valid;btn.textContent=valid?"已確認結算":key>=now?"月底後開放結算":x.pending>0?"請先確認固定支出":"確認月底結算";
+ const hist=document.getElementById("settlementHistory");hist.replaceChildren();let total=0,count=0;
+ for(const [m,r] of Object.entries(data.monthSettlements||{}).sort((a,b)=>b[0].localeCompare(a[0]))){const ok=m<now&&r.signature===settlementSignature(settlementData(m));row(hist,m,ok?formatMoney(r.net):"待重新確認");if(ok){total+=Number(r.net)||0;count++;}}
+ row(hist,"已確認結餘合計（"+count+" 個月）",formatMoney(total));
+}
+
 function renderAccounts(){
  const o=data.accountOpening,today=dateKey(new Date()),entries=accountEntries().filter(r=>r.date<=today),totals={bank:0,cash:0,credit:0};
  if(o){for(const k of Object.keys(totals))totals[k]=Number(o[k])||0;for(const r of entries.filter(x=>x.date>=o.date)){const n=Number(r.amount)||0;
@@ -746,14 +795,14 @@ function activateTab(page){
     if(page!=="record")currentTab = page;
     const pageMap = {
         home: [
-            "pageSectionSummary",
+            "pageSectionSummary", "pageSectionFunds",
             "pageSectionHero",
             "pageSectionToday",
             "pageSectionRecords", "pageSectionAccounts"
         ],
         budget: [
             "pageSectionHero",
-            "pageSectionBudgetPanel",
+            "pageSectionBudgetPanel", "pageSectionSettlement",
             "pageSectionWeekList",
             "pageSectionCalendar",
             "pageSectionFixed",
@@ -778,7 +827,7 @@ function activateTab(page){
         "pageSectionFuture",
         "pageSectionSavings",
         "pageSectionRecords",
-        "pageSectionSettings", "pageSectionAccounts"
+        "pageSectionSettings", "pageSectionAccounts", "pageSectionFunds", "pageSectionSettlement"
     ];
 
     if(page === "record"){
@@ -1109,6 +1158,8 @@ function render(){
     renderExpenseManager();
     if(!document.getElementById("recordModal").classList.contains("show"))renderExpenseOptions();
     renderAccounts();
+    renderFunds();
+    renderSettlement();
     renderBudgetSettings();
     renderSummary();
     renderBudgetCenter();
@@ -1152,7 +1203,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.2.1";
+const APP_VERSION="3.3.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
