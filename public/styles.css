@@ -1147,3 +1147,32 @@ button .ww-icon{color:inherit}
 .ww-icon-alert{color:var(--red)}
 .ww-icon-check{color:var(--green)}
 @media(max-width:600px){.calendar-event .ww-icon,.calendar-fixed .ww-icon{display:none}.card-title .ww-icon{width:1.05em;height:1.05em}.logo-area h1{font-size:26px}}
+
+/* V3.4.2: compact account list and contextual help */
+.feature-help-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;vertical-align:middle;margin-left:4px;padding:2px;border:0;border-radius:50%;background:transparent;color:var(--sub);flex-shrink:0}
+.feature-help-btn svg{width:20px;height:20px}
+.feature-help-btn:active,.feature-help-btn:focus-visible{background:var(--primary-light);color:var(--primary)}
+#featureHelpModal{z-index:3200}
+#featureHelpModal .modal-box{max-width:440px}
+.help-copy,.help-example p{font-size:14px;line-height:1.75;margin:0 0 12px;overflow-wrap:anywhere}
+.help-example{background:var(--bg);border-radius:12px;padding:13px;margin:12px 0 16px}
+.help-example strong{font-size:13px;color:var(--primary)}
+.help-example p{margin:7px 0 0}
+.help-done{width:100%;min-height:44px}
+#accountBalances{gap:0;border:1px solid var(--border);border-radius:13px;overflow:hidden}
+.account-list-row{display:grid;grid-template-columns:38px minmax(0,1fr) minmax(0,auto) 14px;align-items:center;gap:8px;text-align:left;padding:12px 9px;background:#fff;border:0;border-bottom:1px solid var(--border);width:100%;color:var(--text)}
+.account-list-row:last-child{border-bottom:0}
+.account-list-icon{width:36px;height:36px;border-radius:10px;background:var(--primary-light);color:var(--primary);display:grid;place-items:center}
+.account-list-icon svg{width:21px;height:21px}
+.account-list-text{min-width:0}
+.account-list-text strong,.account-list-text small{display:block;overflow-wrap:anywhere}
+.account-list-text strong{font-size:14px}
+.account-list-text small{font-size:11px;line-height:1.4;color:var(--sub);margin-top:3px}
+.account-list-value{font-size:14px;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0}
+.account-list-chevron{font-size:19px;color:#9ca3af}
+.account-list-row:active{background:#f8fbff}
+#pageSectionAccounts .account-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:14px}
+.account-actions button{width:100%;min-height:44px}
+.opening-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#cardCycles .fund-note{margin:4px 0}
+@media(max-width:350px){.account-list-row{grid-template-columns:32px minmax(0,1fr) minmax(0,auto) 10px;gap:5px;padding:10px 6px}.account-list-icon{width:30px;height:30px}.account-list-value{font-size:12px}}
