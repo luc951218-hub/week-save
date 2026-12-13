@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>週週記｜個人預算管理</title>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- HEADER -->
+    <header class="header">
+        <div class="logo-area">
+            <h1>📒 週週記</h1>
+            <p>每週掌握預算，讓剩餘的錢變成存款</p>
+        </div>
+
+        <div class="header-actions">
+            <div class="month-selector">
+                <button onclick="changeMonth(-1)">‹</button>
+                <div class="month-title" id="monthTitle"></div>
+                <button onclick="changeMonth(1)">›</button>
+            </div>
+
+            <button class="quick-btn" onclick="openRecordModal()">
+                ＋ 快速記帳
+            </button>
+        </div>
+    </header>
+
+    <!-- SUMMARY -->
+    <section class="summary-grid" id="pageSectionSummary">
+        <div class="summary-card main">
+            <div class="summary-label">💰 這週還可以使用</div>
+            <div class="summary-value" id="summaryWeekRemaining">$0</div>
+            <div class="summary-small" id="summaryWeekInfo">載入中...</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">📅 今天可以使用</div>
+            <div class="summary-value" id="summaryToday">$0</div>
+            <div class="summary-small">依剩餘天數平均分配</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">📊 本月已使用</div>
+            <div class="summary-value" id="summarySpent">$0</div>
+            <div class="summary-small" id="summarySpentSub">固定預算 $15,000</div>
+        </div>
+
+        <div class="summary-card">
+            <div class="summary-label">🏦 預計存款</div>
+            <div class="summary-value" id="summarySavings">$0</div>
+            <div class="summary-small">包含每週剩餘金額</div>
+        </div>
+    </section>
+
+    <!-- V2 BUDGET PANEL (重算中心) -->
+    <section class="v2-budget-panel" id="pageSectionBudgetPanel">
+        <div class="card-header" style="margin-bottom:0">
+            <div>
+                <div class="card-title">🎯 預算重算中心</div>
+                <div class="card-subtitle" id="v2BudgetSubtitle">
+                    固定月預算 $15,000｜依當月實際天數分配｜省下直接存款、超支才重分配
+                </div>
+            </div>
+        </div>
+
+        <div class="v2-budget-grid">
+            <div class="v2-stat">
+                <div class="v2-stat-label">固定月預算</div>
+                <div class="v2-stat-value" id="v2StatBudget">$15,000</div>
+            </div>
+            <div class="v2-stat fixed">
+                <div class="v2-stat-label">每月固定支出</div>
+                <div class="v2-stat-value" id="v2StatFixed">$0</div>
+            </div>
+            <div class="v2-stat">
+                <div class="v2-stat-label">每日基準</div>
+                <div class="v2-stat-value" id="v2StatDaily">$0</div>
+            </div>
+            <div class="v2-stat">
+                <div class="v2-stat-label">本月已使用</div>
+                <div class="v2-stat-value" id="v2StatSpent">$0</div>
+            </div>
+            <div class="v2-stat over">
+                <div class="v2-stat-label">本月超支</div>
+                <div class="v2-stat-value" id="v2StatOverage">$0</div>
+            </div>
+            <div class="v2-stat save">
+                <div class="v2-stat-label">本月已存</div>
+                <div class="v2-stat-value" id="v2StatSavings">$0</div>
+            </div>
+        </div>
+
+        <div class="v2-reallocation" id="v2ReallocationBox"></div>
+        <div class="v2-budget-note" id="v2BudgetNoteBox"></div>
+    </section>
+
+    <!-- MAIN -->
+    <div class="main-grid">
+
+        <main>
+            <!-- WEEK HERO -->
+            <section class="week-hero" id="pageSectionHero">
+                <div class="week-hero-top">
+                    <div>
+                        <div class="week-hero-label" id="currentWeekName">本週</div>
+                        <div class="week-hero-value" id="heroRemaining">$0</div>
+                        <div class="week-hero-date" id="currentWeekDate">-</div>
+                    </div>
+                    <div class="week-hero-right">
+                        <div>本週預算</div>
+                        <strong id="heroBudget">$0</strong>
+                    </div>
+                </div>
+
+                <div class="week-progress">
+                    <div class="week-progress-fill" id="heroProgress"></div>
+                </div>
+
+                <div class="week-hero-info">
+                    <span id="heroSpent">已使用 $0</span>
+                    <span id="heroPercent">0%</span>
+                </div>
+            </section>
+
+            <!-- TODAY -->
+            <section class="card today-card" id="pageSectionToday">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">☀️ 今天的預算</div>
+                        <div class="card-subtitle" id="todayDateText"></div>
+                    </div>
+                    <button class="add-btn" onclick="openRecordModal()">＋ 記一筆</button>
+                </div>
+
+                <div class="today-money" id="todayMoney">$0</div>
+                <div class="today-desc">今天建議最多使用的金額（已預扣訂閱及未來分攤）</div>
+                <div class="today-status" id="todayStatus">計算中...</div>
+                <div id="budgetV2TodayFuture"></div>
+            </section>
+
+            <!-- WEEK LIST -->
+            <section class="card" id="pageSectionWeekList">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">📆 每週預算</div>
+                        <div class="card-subtitle">固定月預算扣除固定支出後，依當月週數分配</div>
+                    </div>
+                </div>
+                <div class="week-list" id="weekList"></div>
+            </section>
+
+            <!-- CALENDAR -->
+            <section class="card" id="pageSectionCalendar">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">🗓️ 當月日曆</div>
+                        <div class="card-subtitle">查看每日預算、實際支出與扣款日</div>
+                    </div>
+                </div>
+                <div class="calendar" id="calendar"></div>
+            </section>
+        </main>
+
+        <aside>
+            <!-- FIXED EXPENSES (每月固定支出 / 訂閱) -->
+            <section class="card" id="pageSectionFixed">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">🔁 固定支出 / 訂閱</div>
+                        <div class="card-subtitle">每月預先保留，不擠壓單日生活預算</div>
+                    </div>
+                    <button class="add-btn" onclick="openFixedModal()">＋ 新增</button>
+                </div>
+                <div class="savings-list" id="fixedList"></div>
+            </section>
+
+            <!-- FUTURE -->
+            <section class="card" id="pageSectionFuture">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">✈️ 未來支出</div>
+                        <div class="card-subtitle">預先安排，系統會提前分攤影響每日預算</div>
+                    </div>
+                    <button class="add-btn" onclick="openFutureModal()">＋ 新增</button>
+                </div>
+                <div class="future-list" id="futureList"></div>
+            </section>
+
+            <!-- SAVINGS -->
+            <section class="card" id="pageSectionSavings">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">🏦 預計存款</div>
+                        <div class="card-subtitle">每週剩餘會自動計入，也可以自行新增</div>
+                    </div>
+                    <button class="add-btn" onclick="openSavingModal()">＋ 新增</button>
+                </div>
+                <div class="savings-list" id="savingsList"></div>
+            </section>
+
+            <!-- RECORDS -->
+            <section class="card" id="pageSectionRecords">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">🧾 最近記帳</div>
+                        <div class="card-subtitle">快速查看本月支出</div>
+                    </div>
+                </div>
+                <div class="record-list" id="recordList"></div>
+            </section>
+
+            <!-- BACKUP -->
+            <section class="card" id="pageSectionSettings">
+                <div class="card-header">
+                    <div>
+                        <div class="card-title">💾 資料備份與設定</div>
+                        <div class="card-subtitle">建議定期下載備份</div>
+                    </div>
+                </div>
+                <div class="backup-area">
+                    <button class="backup-btn" onclick="backupData()">⬇️ 備份資料</button>
+                    <button class="backup-btn" onclick="document.getElementById('restoreFile').click()">⬆️ 還原資料</button>
+                </div>
+                <input type="file" id="restoreFile" accept=".json" style="display:none" onchange="restoreData(event)">
+            </section>
+        </aside>
+
+    </div>
+
+</div>
+
+<!-- 底部導覽列 -->
+<nav class="line-bottom-nav" id="lineBottomNav" aria-label="主要導覽">
+    <button class="line-nav-btn active" data-page="home"><span class="line-nav-icon">🏠</span>首頁</button>
+    <button class="line-nav-btn" data-page="budget"><span class="line-nav-icon">📊</span>預算</button>
+    <button class="line-nav-btn" data-page="record"><span class="line-nav-icon">＋</span>記帳</button>
+    <button class="line-nav-btn" data-page="future"><span class="line-nav-icon">🏝️</span>支出</button>
+    <button class="line-nav-btn" data-page="settings"><span class="line-nav-icon">⚙️</span>設定</button>
+</nav>
+
+<!-- ================= 記帳 MODAL ================= -->
+<div class="modal" id="recordModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title">🧾 快速記帳</div>
+            <button class="close-btn" onclick="closeModal('recordModal')">×</button>
+        </div>
+        <div class="form-group">
+            <label>日期</label>
+            <input type="date" id="recordDate">
+        </div>
+        <div class="form-group">
+            <label>支出項目</label>
+            <input type="text" id="recordName" placeholder="例如：午餐、交通、娛樂">
+        </div>
+        <div class="form-group">
+            <label>金額</label>
+            <input type="number" id="recordAmount" min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>備註</label>
+            <input type="text" id="recordNote" placeholder="可不填">
+        </div>
+        <div class="modal-actions">
+            <button class="secondary-btn" onclick="closeModal('recordModal')">取消</button>
+            <button class="add-btn" onclick="saveRecord()">儲存記帳</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 固定支出 / 訂閱 MODAL ================= -->
+<div class="modal" id="fixedModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title">🔁 新增固定支出 / 訂閱</div>
+            <button class="close-btn" onclick="closeModal('fixedModal')">×</button>
+        </div>
+        <div class="form-group">
+            <label>項目名稱</label>
+            <input type="text" id="fixedName" placeholder="例如：Netflix、iCloud、電信費、房租">
+        </div>
+        <div class="form-group">
+            <label>每月固定金額</label>
+            <input type="number" id="fixedAmount" min="0" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>每月扣款日（1 ~ 31 號）</label>
+            <input type="number" id="fixedPayDay" min="1" max="31" placeholder="15">
+        </div>
+        <div class="modal-actions">
+            <button class="secondary-btn" onclick="closeModal('fixedModal')">取消</button>
+            <button class="add-btn" onclick="saveFixed()">儲存項目</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 未來支出 MODAL ================= -->
+<div class="modal" id="futureModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title">✈️ 未來支出</div>
+            <button class="close-btn" onclick="closeModal('futureModal')">×</button>
+        </div>
+        <div class="form-group">
+            <label>出遊／支出名稱</label>
+            <input type="text" id="futureName" placeholder="例如：小琉球">
+        </div>
+        <div class="form-group">
+            <label>日期</label>
+            <input type="date" id="futureDate">
+        </div>
+        <div class="form-group">
+            <label>預計總花費</label>
+            <input type="number" id="futureTotal" min="0" placeholder="會自動依細項加總">
+        </div>
+        <div style="margin-top:18px;font-weight:800;">📋 支出細項</div>
+        <div style="font-size:12px;color:#6e6e73;margin:5px 0 10px;">每個行程可以建立多筆明細，指定支出類型與支付方式。</div>
+        <div id="detailRows"></div>
+        <button class="secondary-btn" style="width:100%;margin-top:5px;" onclick="addDetailRow()">＋ 新增細項</button>
+        <div class="auto-total">
+            <span>細項自動加總</span>
+            <span id="detailTotal">$0</span>
+        </div>
+        <div class="modal-actions">
+            <button class="secondary-btn" onclick="closeModal('futureModal')">取消</button>
+            <button class="add-btn" onclick="saveFuture()">儲存</button>
+        </div>
+    </div>
+</div>
+
+<!-- ================= 存款 MODAL ================= -->
+<div class="modal" id="savingModal">
+    <div class="modal-box">
+        <div class="modal-header">
+            <div class="modal-title">🏦 新增預計存款</div>
+            <button class="close-btn" onclick="closeModal('savingModal')">×</button>
+        </div>
+        <div class="form-group">
+            <label>存款名稱</label>
+            <input type="text" id="savingName" placeholder="例如：旅遊基金">
+        </div>
+        <div class="form-group">
+            <label>金額</label>
+            <input type="number" id="savingAmount" min="0" placeholder="0">
+        </div>
+        <div class="modal-actions">
+            <button class="secondary-btn" onclick="closeModal('savingModal')">取消</button>
+            <button class="add-btn" onclick="saveSaving()">新增</button>
+        </div>
+    </div>
+</div>
+
+<script src="app.js"></script>
+
+</body>
+</html>
