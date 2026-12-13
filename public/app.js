@@ -1236,12 +1236,16 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.5.0";
+const APP_VERSION="3.5.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
     for(let i=0;i<3;i++){if(x[i]!==y[i])return x[i]>y[i];}
     return false;
+}
+function openHeaderUpdate(){
+ activateTab("settings");
+ checkRelease(true);
 }
 async function checkRelease(manual=false){
     if(checkingRelease||applyingRelease)return;
@@ -1256,7 +1260,7 @@ async function checkRelease(manual=false){
         const v=await r.json();
         if(typeof v.version!=="string"||!/^\d+\.\d+\.\d+$/.test(v.version))throw Error("version");
         releaseAvailable=newerVersion(v.version,APP_VERSION);
-        apply.hidden=!releaseAvailable;document.getElementById("releaseShortcut").hidden=!releaseAvailable||currentTab==="settings";
+        apply.hidden=!releaseAvailable;document.getElementById("headerUpdateDot").hidden=!releaseAvailable;document.getElementById("headerUpdateBtn").setAttribute("aria-label",releaseAvailable?"有新版本可更新":"檢查更新");document.getElementById("releaseShortcut").hidden=!releaseAvailable||currentTab==="settings";
         status.textContent=releaseAvailable?"發現新版 V"+v.version+"（目前 V"+APP_VERSION+"）":"目前版本 V"+APP_VERSION+" · 已是最新版本";
         notes.textContent=releaseAvailable?String(v.notes||""):"";
     }catch{
