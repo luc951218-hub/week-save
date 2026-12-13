@@ -152,7 +152,7 @@ function fundTotals(){
  const t={bank:Number(o.bank)||0,cash:Number(o.cash)||0,debit:Number(o.debit)||0,credit:Number(o.credit)||0},today=dateKey(new Date());
  for(const r of accountEntries().filter(x=>x.date>=o.date&&x.date<=today)){
  const n=Number(r.amount)||0;
- switch(r.type){case "adjustment":if(["bank","debit","cash","credit"].includes(r.account))t[r.account]+=n;break;case "bank":t.bank-=n;break;case "debit":t.debit-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t[r.to||"bank"]+=n;break;case "transfer":if(["bank","debit","cash"].includes(r.from)&&["bank","debit","cash"].includes(r.to)){t[r.from]-=n;t[r.to]+=n;}break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t[r.from||"bank"]-=n;t.credit-=n;break;}
+ switch(r.type){case "reimbursement":if(["bank","debit","cash"].includes(r.to))t[r.to]+=n;break;case "adjustment":if(["bank","debit","cash","credit"].includes(r.account))t[r.account]+=n;break;case "bank":t.bank-=n;break;case "debit":t.debit-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t[r.to||"bank"]+=n;break;case "transfer":if(["bank","debit","cash"].includes(r.from)&&["bank","debit","cash"].includes(r.to)){t[r.from]-=n;t[r.to]+=n;}break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t[r.from||"bank"]-=n;t.credit-=n;break;}
  }return t;
 }
 
@@ -207,8 +207,9 @@ function settlementData(key){
  const regular=budgetExpenseTotal(records),outside=savingsExpenseTotal(records),confirmed=charges.reduce((n,r)=>n+(Number(r.amount)||0),0);
  const pending=fixed.filter(r=>!ids.has(r.id)).reduce((n,r)=>n+(Number(r.amount)||0),0);
  const credit=[...records,...charges].filter(r=>r.method==="credit").reduce((n,r)=>n+(Number(r.amount)||0),0);
+ const refunds=records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+advanceReceived(r.id),0),carry=carriedReturns(key);
  const unknown=records.filter(r=>!["bank","cash","credit","debit"].includes(r.method)).length;
- return {budget,regular,confirmed,pending,credit,unknown,net:budget-regular-confirmed-pending,...(outside?{outside}: {})};
+ return {budget,regular,confirmed,pending,credit,unknown,net:budget+carry-regular-confirmed-pending,...(refunds?{refunds}:{}),...(carry?{carry}:{}),...(outside?{outside}: {})};
 }
 function settlementSignature(x){return JSON.stringify(x);}
 function confirmSettlement(){
@@ -222,7 +223,7 @@ function renderSettlement(){
  const key=monthKey(),x=settlementData(key),now=dateKey(new Date()).slice(0,7),saved=data.monthSettlements?.[key],valid=saved?.signature===settlementSignature(x),box=document.getElementById("settlementRows");
  const row=(parent,label,value)=>{const div=document.createElement("div");div.className="settlement-row";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;div.append(a,b);parent.append(div);};
  box.replaceChildren();document.getElementById("settlementMonth").textContent=key+" · 依消費月份計算";
- for(const [label,n] of [["每月生活費預算",x.budget],["預算內支出（含活動）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["另用個人存款（不扣結餘）",-(x.outside||0)],["實際總消費",x.regular+(x.outside||0)+x.confirmed],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
+ for(const [label,n] of [["每月生活費預算",x.budget],...(x.carry?[["上月回沖轉入",x.carry]]:[]),...(x.refunds?[["原消費月份已回沖（已反映淨支出）",x.refunds]]:[]),["預算內支出（含活動）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["另用個人存款（不扣結餘）",-(x.outside||0)],["實際總消費",x.regular+(x.outside||0)+x.confirmed],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
  document.getElementById("settlementNet").textContent=formatMoney(x.net);
  document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
  document.getElementById("settlementNote").textContent="結餘已扣除本月刷卡消費，勿再扣卡費；不等於銀行餘額。個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
@@ -244,11 +245,11 @@ function renderAccounts(){
  const arrow=document.createElement("span");arrow.className="account-list-chevron";arrow.textContent="›";arrow.setAttribute("aria-hidden","true");b.append(symbol,text,amount,arrow);balances.append(b);
  }
  renderCardManagement();
- const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費",transfer:"資金轉移",adjustment:"對帳調整"};
+ const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費",transfer:"資金轉移",adjustment:"對帳調整",reimbursement:"代墊回沖"};
  for(const r of (data.accountMovements||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))){
  const row=document.createElement("div");row.className="account-period";const left=document.createElement("div"),name=document.createElement("strong"),sub=document.createElement("small"),actions=document.createElement("div");actions.className="movement-row-actions";
- name.textContent=(names[r.type]||"流水")+" "+formatMoney(r.amount);sub.textContent=r.date+(r.type==="adjustment"?" · "+paymentLabel(r.account):r.type==="transfer"?" · "+movementAccountLabel(r.from)+" → "+movementAccountLabel(r.to):r.type==="payment"?" · "+movementAccountLabel(r.from||"bank")+(r.billDue?" · 帳期 "+r.billDue:" · 未指定帳期"):r.type==="income"?" · "+movementAccountLabel(r.to||"bank"):"")+(r.note?" · "+r.note:"");left.append(name,sub);
- if(r.type!=="adjustment"){const edit=document.createElement("button");edit.type="button";edit.className="small-btn record-edit";edit.textContent="編輯";edit.onclick=()=>editMovement(r.id);actions.append(edit);}
+ name.textContent=(names[r.type]||"流水")+" "+formatMoney(r.amount);sub.textContent=r.date+(r.type==="adjustment"?" · "+paymentLabel(r.account):r.type==="transfer"?" · "+movementAccountLabel(r.from)+" → "+movementAccountLabel(r.to):r.type==="payment"?" · "+movementAccountLabel(r.from||"bank")+(r.billDue?" · 帳期 "+r.billDue:" · 未指定帳期"):r.type==="income"||r.type==="reimbursement"?" · "+movementAccountLabel(r.to||"bank"):"")+(r.note?" · "+r.note:"");left.append(name,sub);
+ if(r.type!=="adjustment"&&r.type!=="reimbursement"){const edit=document.createElement("button");edit.type="button";edit.className="small-btn record-edit";edit.textContent="編輯";edit.onclick=()=>editMovement(r.id);actions.append(edit);}
  const del=document.createElement("button");del.type="button";del.className="small-btn delete";del.textContent="刪除";del.onclick=()=>deleteMovement(r.id);actions.append(del);row.append(left,actions);mov.append(row);}
  for(const id of ["recordMethod","fixedMethod"]){const sel=document.getElementById(id);for(const opt of sel.options)opt.textContent=paymentLabel(opt.value);}
 }
@@ -436,7 +437,7 @@ function getTotalFixedExpenses(){
     return fixedForMonth().reduce((sum, item) => sum + Number(item.amount || 0), 0);
 }
 
-function getNetMonthlyBudget(){const x=budgetSettings();return Math.max(0,x.budget-getTotalFixedExpenses()-x.reserve-manualSavings());}
+function getNetMonthlyBudget(){const x=budgetSettings();return Math.max(0,x.budget+carriedReturns(monthKey())-getTotalFixedExpenses()-x.reserve-manualSavings());}
 
 /* =========================================================
    支出與未來花費統計
@@ -463,11 +464,25 @@ function getFutureForMonth(){
 }
 
 function isSavingsSpend(r){return r.budgetSource==="savings";}
-function budgetExpenseTotal(records){return records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+(Number(r.amount)||0),0);}
-function savingsExpenseTotal(records){return records.filter(isSavingsSpend).reduce((n,r)=>n+(Number(r.amount)||0),0);}
+
+function advanceReceipts(id){return (data.accountMovements||[]).filter(r=>r.type==="reimbursement"&&r.recordId===id&&r.date<=dateKey(new Date()));}
+function advanceReceived(id){return advanceReceipts(id).reduce((n,r)=>n+(Number(r.amount)||0),0);}
+function advanceOutstanding(r){return Math.max(0,Number(r.advanceAmount||0)-advanceReceived(r.id));}
+function netPersonalExpense(r){return Math.max(0,Number(r.amount||0)-advanceReceived(r.id));}
+function returnedBudgetOn(key){return (data.accountMovements||[]).filter(m=>m.type==="reimbursement"&&m.allocation==="budget"&&m.date===key&&m.date<=dateKey(new Date())).reduce((n,m)=>{const r=(data.records||[]).find(x=>x.id===m.recordId);return n+(r&&!isSavingsSpend(r)&&r.date.slice(0,7)===key.slice(0,7)?Number(m.amount)||0:0);},0);}
+function nextMonthKey(key){const d=parseDate(key.slice(0,7)+"-01");return dateKey(new Date(d.getFullYear(),d.getMonth()+1,1)).slice(0,7);}
+function carriedReturns(key){return (data.accountMovements||[]).filter(m=>m.type==="reimbursement"&&m.allocation==="next"&&m.date<=dateKey(new Date())&&nextMonthKey(m.date)===key).reduce((n,m)=>{const r=(data.records||[]).find(x=>x.id===m.recordId);return n+(r&&!isSavingsSpend(r)?Number(m.amount)||0:0);},0);}
+function openAdvance(id){const r=(data.records||[]).find(x=>x.id===id);if(!r)return;if(!["bank","cash","credit","debit"].includes(r.method)||!validActualDate(r.date)){alert("請先確認原交易日期與付款方式");return;}document.getElementById("advanceRecord").value=id;document.getElementById("advanceTitle").textContent=r.name+" · "+formatMoney(r.amount);document.getElementById("advanceAmount").value=r.advanceAmount??"";document.getElementById("advancePerson").value=r.advancePerson||"";document.getElementById("advanceModal").classList.add("show");}
+function saveAdvance(){const r=(data.records||[]).find(x=>x.id===document.getElementById("advanceRecord").value),raw=document.getElementById("advanceAmount").value,n=Number(raw);if(!r||!raw||!Number.isFinite(n)||n<advanceReceived(r.id)||n<0||n>Number(r.amount)){alert("代墊金額不可超過原交易或低於已收款");return;}r.advanceAmount=n;r.advancePerson=document.getElementById("advancePerson").value.trim();saveData();closeModal("advanceModal");render();}
+function openReimbursement(id){const r=(data.records||[]).find(x=>x.id===id);if(!r||advanceOutstanding(r)<=0)return;document.getElementById("refundRecord").value=id;document.getElementById("refundTitle").textContent=r.name+" · 待收 "+formatMoney(advanceOutstanding(r));document.getElementById("refundDate").value=dateKey(new Date());document.getElementById("refundAmount").value=advanceOutstanding(r);document.getElementById("refundTo").value="bank";document.getElementById("refundAllocation").value="save";document.getElementById("refundNote").value="";document.getElementById("refundModal").classList.add("show");}
+function saveReimbursement(){const r=(data.records||[]).find(x=>x.id===document.getElementById("refundRecord").value),date=document.getElementById("refundDate").value,amount=Number(document.getElementById("refundAmount").value),to=document.getElementById("refundTo").value,allocation=document.getElementById("refundAllocation").value;if(!r||!validActualDate(date)||date<r.date||!Number.isFinite(amount)||amount<=0||amount>advanceOutstanding(r)||!["bank","debit","cash"].includes(to)||!["save","budget","next"].includes(allocation)){alert("請確認收款日期、金額及帳戶");return;}if(data.accountOpening&&date<data.accountOpening.date){alert("收款日期早於帳戶起算日，請核對期初資料");return;}if(allocation!=="save"&&isSavingsSpend(r)){alert("個人存款支出回沖不增加生活預算，請選保留結餘");return;}if(allocation==="budget"&&(date.slice(0,7)!==r.date.slice(0,7)||date.slice(0,7)!==dateKey(new Date()).slice(0,7))){alert("重新分配僅適用本月消費及本月收款；跨月請選保留結餘或下月使用");return;}(data.accountMovements??=[]).push({id:crypto.randomUUID(),type:"reimbursement",recordId:r.id,date,amount,to,allocation,note:document.getElementById("refundNote").value.trim()});saveData();closeModal("refundModal");render();}
+function renderAdvances(){const box=document.getElementById("advanceList");box.replaceChildren();const rows=(data.records||[]).filter(r=>Number(r.advanceAmount)>0).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById("advanceOutstanding").textContent=formatMoney(rows.reduce((n,r)=>n+advanceOutstanding(r),0));for(const r of rows){const card=document.createElement("div");card.className="advance-row";const h=document.createElement("strong");h.textContent=r.name+" · "+r.date;const p=document.createElement("p");p.className="fund-note";p.textContent=(r.advancePerson?r.advancePerson+" · ":"")+"原付 "+formatMoney(r.amount)+" ／ 已回沖 "+formatMoney(advanceReceived(r.id))+" ／ "+(advanceOutstanding(r)>0?"待收 "+formatMoney(advanceOutstanding(r)):"已結清");card.append(h,p);const btn=(label,action)=>{const b=document.createElement("button");b.type="button";b.className="secondary-btn";b.textContent=label;b.onclick=action;card.append(b);};btn("編輯代墊",()=>openAdvance(r.id));if(advanceOutstanding(r)>0)btn("登錄還款",()=>openReimbursement(r.id));for(const m of advanceReceipts(r.id)){const line=document.createElement("p");line.className="fund-note";line.textContent=m.date+" · "+formatMoney(m.amount)+" · "+movementAccountLabel(m.to)+" · "+({save:"保留結餘",budget:"本月重分配",next:"下月使用"}[m.allocation]||"保留結餘")+(m.note?" · "+m.note:"");card.append(line);btn("撤銷此筆回沖",()=>deleteMovement(m.id));}box.append(card);}if(!rows.length)box.textContent="尚無代墊款。從記帳紀錄點選「代墊」設定。";}
+
+function budgetExpenseTotal(records){return records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+netPersonalExpense(r),0);}
+function savingsExpenseTotal(records){return records.filter(isSavingsSpend).reduce((n,r)=>n+netPersonalExpense(r),0);}
 function updateRecordBudgetSource(){const outside=document.getElementById("recordBudgetSource").value==="savings",group=document.getElementById("recordFutureGroup"),select=document.getElementById("recordFutureId");group.hidden=outside;select.disabled=outside;if(outside)select.value="";document.getElementById("recordSourceHint").textContent=outside?"只扣實際付款帳戶，不扣生活預算，也不沖銷活動。":"計入每月生活預算；如有活動規劃，儲存時可確認沖銷。";}
 function linkedFuture(r){if(isSavingsSpend(r))return undefined;return (data.futureExpenses||[]).find(x=>x.id===r.futureId&&String(x.date).slice(0,7)===String(r.date).slice(0,7));}
-function ordinarySpentOnDate(date){const k=typeof date==="string"?date:dateKey(date);return (data.records||[]).filter(r=>r.date===k&&!isSavingsSpend(r)&&!linkedFuture(r)).reduce((n,r)=>n+Number(r.amount||0),0);}
+function ordinarySpentOnDate(date){const k=typeof date==="string"?date:dateKey(date);return (data.records||[]).filter(r=>r.date===k&&!isSavingsSpend(r)&&!linkedFuture(r)).reduce((n,r)=>n+Number(r.amount||0),0)-returnedBudgetOn(k);}
 function v2FutureSpentForItem(item){return (data.records||[]).filter(r=>!isSavingsSpend(r)&&r.futureId===item.id&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
 function futureRemainingForItem(item){return item.closed?0:Math.max(0,Number(item.total||0)-v2FutureSpentForItem(item));}
 function getFutureReservedTotal(){return getFutureForMonth().reduce((n,x)=>n+futureRemainingForItem(x),0);}
@@ -953,7 +968,7 @@ function renderRecords(){
             </div>
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="record-amount">-${formatMoney(record.amount)}</div>
-                <button type="button" class="small-btn record-edit" onclick="editRecord('${escapeAttribute(record.id)}')" aria-label="編輯記帳">編輯</button><button type="button" class="small-btn delete" onclick="deleteRecord('${escapeAttribute(record.id)}')" aria-label="刪除記帳">刪除</button>
+                <button type="button" class="small-btn record-edit" onclick="openAdvance('${escapeAttribute(record.id)}')" aria-label="設定代墊">代墊</button><button type="button" class="small-btn record-edit" onclick="editRecord('${escapeAttribute(record.id)}')" aria-label="編輯記帳">編輯</button><button type="button" class="small-btn delete" onclick="deleteRecord('${escapeAttribute(record.id)}')" aria-label="刪除記帳">刪除</button>
             </div>
         `;
         container.appendChild(div);
@@ -1003,6 +1018,7 @@ const PAGE_MAP={
  accounts:["pageSectionFunds","pageSectionAccounts"],
  credit:["pageSectionCredit"],
  records:["pageSectionRecords"],
+ advances:["pageSectionAdvances"],
  fixed:["pageSectionFixed"],
  future:["pageSectionFuture"],
  settlement:["pageSectionSettlement"],
@@ -1010,7 +1026,7 @@ const PAGE_MAP={
  more:["moreMenu"],
  settings:["pageSectionSettings"]
 };
-const PAGE_META={credit:["信用卡","帳單、繳款與預算來源"],
+const PAGE_META={advances:["代墊與回沖","朋友還款、待收與結餘"],credit:["信用卡","帳單、繳款與預算來源"],
  home:["首頁","掌握今天與本月的預算"],budget:["預算","查看每週與每日可用金額"],calendar:["預算","查看當月日曆"],budgetSetup:["預算","設定月預算與預備金"],accounts:["帳戶","銀行、現金與信用卡"],records:["記帳紀錄","依消費月份查看支出"],fixed:["固定支出／訂閱","每月預先保留"],future:["未來支出","規劃尚未發生的花費"],settlement:["每月結算","依消費月份核對結餘"],savings:["預計存款","查看週結餘與存款規劃"],more:["更多","依用途找到功能"],settings:["設定與備份","管理資料、同步及更新"]
 };
 function setupPages(){
@@ -1139,12 +1155,13 @@ function saveRecord(){
 
     const original=editingRecordId?(data.records||[]).find(r=>r.id===editingRecordId):null;if(editingRecordId&&!original){alert("原紀錄已不存在");return;}
     const record={...(original||{}),id:original?.id||crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value,futureDetailId:""};
-    record.budgetSource=document.getElementById("recordBudgetSource").value==="savings"?"savings":"monthly";
+    record.budgetSource=document.getElementById("recordBudgetSource").value==="savings"?"savings":"monthly";if(original&&Number(original.advanceAmount||0)>0&&(amount<Number(original.advanceAmount)||date!==original.date||record.method!==original.method||record.budgetSource!==(isSavingsSpend(original)?"savings":"monthly"))){alert("已有代墊設定，請先撤銷回沖及清除代墊，再修改原交易日期、付款方式、預算來源或降低至代墊金額以下");return;}
     if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";}else if(original){if(record.futureId&&record.futureId===original.futureId&&date.slice(0,7)===original.date.slice(0,7)){record.futureDetailId=original.futureDetailId||"";}else if(record.futureId&&showBudgetMatch(record))return;}else if(showBudgetMatch(record))return;
     commitBudgetRecord(record);
 }
 
 function deleteRecord(id){
+    if(advanceReceived(id)>0){alert("請先撤銷此交易的代墊回沖");return;}
     if(!confirm("確定要刪除這筆記帳嗎？")) return;
     data.records = data.records.filter(r => r.id !== id);
     saveData();
@@ -1459,6 +1476,7 @@ function render(){
     renderFuture();
     renderRecords();
     renderSavings();
+    renderAdvances();
     renderDesignCharts();
     renderDailyReview();
     activateTab(currentTab,false);
@@ -1496,7 +1514,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.6.3";
+const APP_VERSION="4.7.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
