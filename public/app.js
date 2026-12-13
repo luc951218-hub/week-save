@@ -747,7 +747,7 @@ function renderFuture(){
                     <div class="future-detail">
                         <div class="future-detail-main">
                             <div class="future-detail-name">${escapeHTML(d.name || "未命名")} ${formatMoney(d.amount)}</div>
-                            <div class="future-detail-meta">${escapeHTML(d.category || "其他")} · ${escapeHTML(d.paymentMethod || "未設定")}</div>
+                            <div class="future-detail-meta">${escapeHTML(d.category || "其他")} · ${escapeHTML(d.paymentMethod || "未設定")}<br>已執行 ${formatMoney(detailSpent(item,d))} / ${formatMoney(d.amount)} · 剩 ${formatMoney(Math.max(0,Number(d.amount)-detailSpent(item,d)))}</div><div class="detail-execution"><div style="width:${Math.min(100,detailSpent(item,d)/Math.max(1,Number(d.amount))*100)}%"></div></div>
                         </div>
                         <div class="future-detail-actions">
                             <button type="button" onclick="editFutureDetail('${escapeAttribute(item.id)}',${idx})">編輯</button>
@@ -791,7 +791,7 @@ function renderRecords(){
         div.innerHTML = `
             <div class="record-left">
                 <div class="record-title">${escapeHTML(record.name)}</div>
-                <div class="record-date">${escapeHTML(record.date)} · ${escapeHTML(paymentLabel(record.method))} ${record.note ? " · " + escapeHTML(record.note) : ""}</div>
+                <div class="record-date">${escapeHTML(record.date)} · ${escapeHTML(paymentLabel(record.method))} ${record.note ? " · " + escapeHTML(record.note) : ""}${linkedFuture(record)?" · "+escapeHTML(linkedFuture(record).name)+" 預算沖銷":""}</div>
             </div>
             <div style="display:flex;align-items:center;gap:10px">
                 <div class="record-amount">-${formatMoney(record.amount)}</div>
@@ -894,6 +894,59 @@ function openRecordModal(){
     document.getElementById("recordModal").classList.add("show");
 }
 
+
+function detailKey(d){return d.id||JSON.stringify([d.name,d.category||"其他"]);}
+function detailSpent(item,d){return (data.records||[]).filter(r=>r.futureId===item.id&&r.futureDetailId===detailKey(d)&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
+function matchFutureCandidates(items,date,name,amount,selected=""){
+ const norm=s=>String(s||"").trim().replace(/\s/g,"").toLowerCase();
+ const groups=[["交通","火車","區間火車","高鐵","公車","捷運","客運","船","車票","計程車","油錢"],["餐飲","早餐","午餐","晚餐","宵夜","飲料","餐費","食物"],["購物","衣服","服飾","日用品"],["住宿","飯店","旅館"],["門票","電影","娛樂"]];
+ const category=s=>groups.findIndex(g=>g.some(x=>norm(s).includes(x)));
+ const result=[];
+ for(const item of items){
+ if(item.closed||String(item.date).slice(0,7)!==date.slice(0,7)||(selected&&item.id!==selected))continue;
+ const days=Math.round((Date.parse(item.date)-Date.parse(date))/86400000),same=days===0;
+ const details=Array.isArray(item.details)?item.details:[];
+ for(const d of details){
+ const exact=norm(d.name)===norm(name),cat=category(name)>=0&&category(name)===category(d.category||d.name),literal=norm(d.category)===norm(name)&&norm(name)!=="其他";
+ if(selected||((exact||cat||literal)&&days>=-2&&days<=14)){
+ const score=(exact?100:cat||literal?60:0)+(same?25:0)+(Math.abs(Number(d.amount)-amount)<0.01?5:0);
+ result.push({item,detail:d,score});
+ }}
+ if(selected||same||(norm(item.name)===norm(name)&&days>=-2&&days<=14))result.push({item,detail:null,score:same?20:10});
+ }
+ return result.sort((a,b)=>b.score-a.score||a.item.date.localeCompare(b.item.date));
+}
+let pendingBudgetRecord=null,budgetMatchChoices=[];
+function showBudgetMatch(record){
+ const candidates=matchFutureCandidates(data.futureExpenses||[],record.date,record.name,record.amount,record.futureId);
+ if(!candidates.length)return false;
+ pendingBudgetRecord=record;budgetMatchChoices=candidates;
+ const container=document.getElementById("budgetMatchList");container.replaceChildren();
+ document.getElementById("budgetMatchAmount").textContent=record.name+" · "+formatMoney(record.amount);
+ candidates.forEach(({item,detail},i)=>{
+ const label=document.createElement("label");label.className="budget-match-choice";
+ const input=document.createElement("input");input.type="radio";input.name="budgetMatch";input.value=String(i);input.checked=i===0;input.onchange=renderBudgetMatchPreview;
+ const text=document.createElement("span"),title=document.createElement("strong"),sub=document.createElement("small");
+ title.textContent=item.name+(detail?" / "+detail.name:" / 不指定細項");sub.textContent=item.date+" · 尚可沖銷 "+formatMoney(detail?Math.min(futureRemainingForItem(item),Math.max(0,Number(detail.amount)-detailSpent(item,detail))):futureRemainingForItem(item));
+ text.append(title,sub);label.append(input,text);container.append(label);
+ });
+ renderBudgetMatchPreview();document.getElementById("budgetMatchModal").classList.add("show");return true;
+}
+function renderBudgetMatchPreview(){
+ const choice=document.querySelector('input[name="budgetMatch"]:checked'),c=choice&&budgetMatchChoices[Number(choice.value)],r=pendingBudgetRecord;
+ if(!c||!r)return;
+ const remaining=futureRemainingForItem(c.item),detailRemaining=c.detail?Math.max(0,Number(c.detail.amount)-detailSpent(c.item,c.detail)):remaining;
+ const applied=Math.min(r.amount,remaining),detailOver=Math.max(0,r.amount-detailRemaining),planOver=Math.max(0,r.amount-remaining);
+ document.getElementById("budgetMatchPreview").textContent="活動預留沖銷 "+formatMoney(applied)+"；活動剩餘 "+formatMoney(Math.max(0,remaining-r.amount))+(detailOver&&c.detail?"。細項超出 "+formatMoney(detailOver)+"，優先由活動其他預留吸收":"")+(planOver?"。活動總額超支 "+formatMoney(planOver)+"，重新分配生活預算":"")+"。";
+}
+function commitBudgetRecord(record){data.records.push(record);pendingBudgetRecord=null;budgetMatchChoices=[];saveData();closeModal("budgetMatchModal");closeModal("recordModal");render();}
+function confirmBudgetMatch(usePlan){
+ const r=pendingBudgetRecord;if(!r)return;
+ if(usePlan){const choice=document.querySelector('input[name="budgetMatch"]:checked'),c=choice&&budgetMatchChoices[Number(choice.value)];if(!c)return;const current=(data.futureExpenses||[]).find(x=>x.id===c.item.id&&!x.closed);if(!current){alert("規劃已變更，請重新確認");closeModal("budgetMatchModal");return;}r.futureId=current.id;r.futureDetailId=c.detail?detailKey(c.detail):"";}
+ else{r.futureId="";r.futureDetailId="";}
+ commitBudgetRecord(r);
+}
+
 function saveRecord(){
     const date = document.getElementById("recordDate").value;
     const name = document.getElementById("recordName").value.trim();
@@ -905,10 +958,9 @@ function saveRecord(){
         return;
     }
 
-    data.records.push({ id: crypto.randomUUID(), date, name, amount, note, method:document.getElementById("recordMethod").value, futureId:document.getElementById("recordFutureId").value });
-    saveData();
-    closeModal("recordModal");
-    render();
+    const record={id:crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value};
+    if(showBudgetMatch(record))return;
+    commitBudgetRecord(record);
 }
 
 function deleteRecord(id){
@@ -967,10 +1019,11 @@ function openFutureModal(){
     document.getElementById("futureModal").classList.add("show");
 }
 
-function addDetailRow(name="", amount="", category="其他", paymentMethod="未設定"){
+function addDetailRow(name="", amount="", category="其他", paymentMethod="未設定", detailId=""){
     const container = document.getElementById("detailRows");
     const row = document.createElement("div");
     row.className = "detail-row";
+    row.dataset.detailId=detailId||crypto.randomUUID();
 
     const categories = ["交通","火車","區間火車","高鐵","公車","捷運","客運","船","電影","餐飲","住宿","門票","購物","其他"];
     const payments = ["未設定","悠遊卡","一卡通","現金","信用卡","LINE Pay","Apple Pay","其他"];
@@ -1006,7 +1059,7 @@ function collectFutureDetails(){
         const paymentMethod = row.querySelector(".detail-payment").value || "未設定";
 
         if(detailName && detailAmount > 0){
-            details.push({ name: detailName, amount: detailAmount, category, paymentMethod });
+            details.push({ id:row.dataset.detailId||crypto.randomUUID(), name: detailName, amount: detailAmount, category, paymentMethod });
         }
     });
     return details;
@@ -1029,10 +1082,8 @@ function saveFuture(){
         const item = data.futureExpenses.find(x => x.id === editingFutureId);
         if(item){
             if(String(item.date).slice(0,7)!==date.slice(0,7)&&(data.records||[]).some(r=>r.futureId===item.id)){alert("已有連結支出，不可跨月移動規劃");return;}
-            item.name = name;
-            item.date = date;
-            item.total = total;
-            item.details = details;
+            if((data.records||[]).some(r=>r.futureId===item.id&&r.futureDetailId&&!details.some(d=>detailKey(d)===r.futureDetailId))){alert("已有沖銷紀錄的細項不可刪除，請保留細項");return;}
+            item.name=name;item.date=date;item.total=total;item.details=details;
         }
     }else{
         data.futureExpenses.push({
@@ -1062,7 +1113,7 @@ function editFuture(id){
     document.getElementById("detailRows").innerHTML = "";
 
     if(item.details && item.details.length){
-        item.details.forEach(d => addDetailRow(d.name, d.amount, d.category, d.paymentMethod));
+        item.details.forEach(d => addDetailRow(d.name, d.amount, d.category, d.paymentMethod, detailKey(d)));
     }else{
         addDetailRow();
     }
@@ -1085,6 +1136,7 @@ function deleteFutureDetail(id, index){
     if(!item || !item.details || !item.details[index]) return;
 
     if(!confirm(`確定刪除「${item.details[index].name || "這筆明細"}」嗎？`)) return;
+    if((data.records||[]).some(r=>r.futureId===id&&r.futureDetailId===detailKey(item.details[index]))){alert("此細項已有沖銷紀錄，不可直接刪除");return;}
     item.details.splice(index,1);
     item.total = item.details.reduce((sum,d) => sum + Number(d.amount || 0), 0);
     saveData();
@@ -1262,7 +1314,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.0.0";
+const APP_VERSION="4.1.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
