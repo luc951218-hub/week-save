@@ -615,60 +615,45 @@ function getAIAdviceForDay(day){
     return null;
 }
 
+
+let calendarSelectedKey="",calendarMode="budget";
+function calendarDayData(day){
+ const key=dateKey(day),records=(data.records||[]).filter(r=>r.date===key),charges=(data.subscriptionCharges||[]).filter(r=>r.date===key);
+ const plans=getFutureForMonth().filter(x=>x.date===key),fixed=fixedForMonth().filter(x=>fixedChargeDate(x,monthKey())===key&&!(data.subscriptionCharges||[]).some(r=>r.fixedId===x.id&&r.month===monthKey()));
+ const allowance=freeDailyAllowanceWithFuture(day),ordinary=ordinarySpentOnDate(day),spent=records.reduce((n,r)=>n+Number(r.amount||0),0)+charges.reduce((n,r)=>n+Number(r.amount||0),0);
+ return {key,records,charges,plans,fixed,allowance,ordinary,spent,reserve:futureReserveForDate(day),remaining:Math.max(0,allowance-ordinary),over:Math.max(0,ordinary-allowance)};
+}
+function setCalendarMode(mode){calendarMode=mode==="spent"?"spent":"budget";renderCalendar();}
+function selectCalendarDate(key){calendarSelectedKey=key;renderCalendar();document.querySelector(".calendar-day.selected")?.focus({preventScroll:true});}
+function calendarToday(){const now=new Date();currentMonth=new Date(now.getFullYear(),now.getMonth(),1);calendarSelectedKey=dateKey(now);render();}
+function recordCalendarDate(){openRecordModal();document.getElementById("recordDate").value=calendarSelectedKey;renderRecordFutureOptions();}
 function renderCalendar(){
-    const container = document.getElementById("calendar");
-    container.innerHTML = "";
-
-    const weekdays = ["日","一","二","三","四","五","六"];
-    weekdays.forEach(day => {
-        const div = document.createElement("div");
-        div.className = "calendar-weekday";
-        div.textContent = day;
-        container.appendChild(div);
-    });
-
-    const days = getMonthDays();
-    const firstDay = days[0].getDay();
-    for(let i=0; i<firstDay; i++){
-        const empty = document.createElement("div");
-        empty.className = "calendar-day empty";
-        container.appendChild(empty);
-    }
-
-    const todayKey = dateKey(new Date());
-
-    days.forEach(day => {
-        const key = dateKey(day);
-        const spent = getSpentOnDate(day);
-        const dailyAllowance = freeDailyAllowanceWithFuture(day);
-
-        const futureItems = getFutureForMonth().filter(item => item.date === key);
-        const fixedItems = fixedForMonth().filter(item => fixedChargeDate(item,monthKey())===dateKey(day));
-
-        const div = document.createElement("div");
-        div.className = "calendar-day" + (key === todayKey ? " today" : "");
-
-        let eventsHTML = "";
-        futureItems.forEach(item => {
-            eventsHTML += `<div class="calendar-event"><svg class="ww-icon ww-icon-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 9 15m13-13-7 20-4-9-9-4 20-7Z"/></svg> ${escapeHTML(item.name)} ${formatMoney(item.total)}</div>`;
-        });
-        fixedItems.forEach(item => {
-            eventsHTML += `<div class="calendar-fixed"><svg class="ww-icon ww-icon-credit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg> ${escapeHTML(item.name)} ${formatMoney(item.amount)}</div>`;
-        });
-
-        const ai = getAIAdviceForDay(day);
-        if(ai){
-            eventsHTML += `<div class="calendar-ai ${ai.cls}">${escapeHTML(ai.text)}</div>`;
-        }
-
-        div.innerHTML = `
-            <div class="calendar-day-number">${day.getDate()}</div>
-            <div class="calendar-day-money">可 ${formatMoney(dailyAllowance)}</div>
-            ${spent > 0 ? `<div class="calendar-day-expense">花 ${formatMoney(spent)}</div>` : ""}
-            ${eventsHTML}
-        `;
-        container.appendChild(div);
-    });
+ const container=document.getElementById("calendar"),days=getMonthDays(),today=dateKey(new Date()),keys=days.map(dateKey);
+ if(!keys.includes(calendarSelectedKey))calendarSelectedKey=dateKey(getCurrentFocusDate());
+ container.replaceChildren();
+ document.querySelectorAll("[data-calendar-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.calendarMode===calendarMode)));
+ for(const name of ["日","一","二","三","四","五","六"]){const el=document.createElement("div");el.className="calendar-weekday";el.textContent=name;container.append(el);}
+ for(let i=0;i<days[0].getDay();i++){const el=document.createElement("div");el.className="calendar-blank";el.setAttribute("aria-hidden","true");container.append(el);}
+ const entries=days.map(calendarDayData);
+ entries.forEach((d,i)=>{
+ const btn=document.createElement("button");btn.type="button";btn.className="calendar-day"+(d.key===today?" today":"")+(d.key===calendarSelectedKey?" selected":"")+(d.over>0.01?" over-budget":"");
+ btn.setAttribute("aria-pressed",String(d.key===calendarSelectedKey));if(d.key===today)btn.setAttribute("aria-current","date");
+ btn.setAttribute("aria-label",d.key+"，日常預算 "+formatMoney(d.allowance)+"，實際支出 "+formatMoney(d.spent));
+ const val=calendarMode==="spent"?d.spent:d.remaining,display=calendarMode==="spent"&&val===0?"—":formatMoney(val);
+ btn.innerHTML='<span class="calendar-day-number">'+days[i].getDate()+'</span><span class="calendar-cell-amount">'+display+'</span><span class="calendar-dots">'+(d.plans.length?'<i class="dot-plan"></i>':'')+(d.fixed.length||d.charges.length?'<i class="dot-fixed"></i>':'')+(d.records.length?'<i class="dot-record"></i>':'')+'</span>';
+ btn.onclick=()=>selectCalendarDate(d.key);container.append(btn);
+ });
+ const d=entries.find(x=>x.key===calendarSelectedKey),day=days[keys.indexOf(calendarSelectedKey)];
+ document.getElementById("calendarSelectedTitle").textContent=(day.getMonth()+1)+"月"+day.getDate()+"日・星期"+["日","一","二","三","四","五","六"][day.getDay()];
+ for(const [id,n] of [["calendarAllowance",d.allowance],["calendarActual",d.spent],["calendarRemaining",d.remaining],["calendarReserve",d.reserve]])document.getElementById(id).textContent=formatMoney(n);
+ const status=document.getElementById("calendarStatus");status.textContent=d.over>0.01?"日常支出超出建議預算 "+formatMoney(d.over):d.key>today?"未來日期金額依目前規劃試算":"日常已用 "+formatMoney(d.ordinary)+"；活動沖銷不重複扣日常預算。";status.classList.toggle("calendar-over",d.over>0.01);
+ const list=document.getElementById("calendarDayList");list.replaceChildren();
+ function row(name,meta,amount,type){const el=document.createElement("div");el.className="calendar-detail-row";const marker=document.createElement("i");marker.className="dot-"+type;const left=document.createElement("div"),title=document.createElement("strong"),sub=document.createElement("small"),right=document.createElement("span");title.textContent=name;sub.textContent=meta;right.textContent=formatMoney(amount);left.append(title,sub);el.append(marker,left,right);list.append(el);}
+ for(const r of d.records)row(r.name,(linkedFuture(r)?"活動沖銷 · "+linkedFuture(r).name:"日常支出")+" · "+paymentLabel(r.method)+(r.note?" · "+r.note:""),r.amount,"record");
+ for(const r of d.charges)row(r.name,"訂閱 · 已確認扣款",r.amount,"fixed");
+ for(const r of d.fixed)row(r.name,"訂閱 · 預計扣款",r.amount,"fixed");
+ for(const r of d.plans)row(r.name,r.closed?"活動已完成":"活動 · 尚未使用預留",futureRemainingForItem(r),"plan");
+ if(!list.children.length){const p=document.createElement("p");p.className="chart-caption";p.textContent="當日沒有記帳或預定支出。";list.append(p);}
 }
 
 function renderFixedExpenses(){
@@ -1314,7 +1299,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.1.0";
+const APP_VERSION="4.2.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
