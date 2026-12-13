@@ -1131,3 +1131,6 @@ body{width:100%;min-width:0}
 .transaction-choice:active{background:var(--primary-light);border-color:var(--primary)}
 .transaction-choice:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 #movementImpact{margin:0 0 14px}
+
+/* Multi-account mobile layout */
+.form-group[hidden]{display:none!important}.fund-grid>div:last-child{grid-column:1/-1}#pageSectionAccounts .modal-actions>button{min-width:0;white-space:normal;overflow-wrap:anywhere}@media(max-width:600px){#pageSectionAccounts .modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#pageSectionAccounts .modal-actions>button:last-child{grid-column:1/-1}}
