@@ -4,10 +4,7 @@
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api",
-      "/api/*"
-    ]
+    "run_worker_first": true
   },
   "workers_dev": true,
   "preview_urls": false,
@@ -18,5 +15,6 @@
       "database_id": "2a368847-2257-45ab-aa48-d57eac23c67c"
     }
   ],
-  "main": "src/worker.js"
+  "main": "src/worker.js",
+  "keep_vars": true
 }
