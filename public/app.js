@@ -139,7 +139,7 @@ function renderAccounts(){
  const put=(box,str,action)=>{const row=document.createElement("div");row.className="saving-item";const span=document.createElement("span");span.textContent=str;row.append(span);if(action){const b=document.createElement("button");b.className="small-btn delete";b.textContent="×";b.onclick=action;row.append(b);}box.append(row);};
  const balances=document.getElementById("accountBalances");balances.replaceChildren();
  for(const [k,label,desc,icon] of [["bank",paymentLabel("bank"),"主要存款帳戶","bank"],["debit","中信銀行","簽帳金融卡帳戶","bank"],["cash","現金錢包","隨身現金","cash"],["credit",paymentLabel("credit"),"尚未清償卡費","credit"]]){
- const b=document.createElement("button");b.type="button";b.className="account-list-row";b.onclick=()=>editOpeningAccount(k);
+ const b=document.createElement("button");b.type="button";b.className="account-list-row"+(k==="credit"?" credit-row":"");b.onclick=()=>editOpeningAccount(k);
  const symbol=document.createElement("span");symbol.className="account-list-icon";symbol.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACCOUNT_ICON_PATHS[icon]+'</svg>';
  const text=document.createElement("span");text.className="account-list-text";const name=document.createElement("strong"),sub=document.createElement("small");name.textContent=label;sub.textContent=desc;text.append(name,sub);
  const amount=document.createElement("span");amount.className="account-list-value";amount.textContent=o&&(k!=="debit"||o.debit!==undefined)?formatMoney(totals[k]):"未設定";
@@ -838,8 +838,8 @@ function renderSavings(){
 ========================================================= */
 
 const PAGE_MAP={
- home:["pageSectionSummary","homeShortcuts"],
- budget:["pageSectionHero","pageSectionToday","pageSectionWeekList"],
+ home:["pageSectionSummary","homeWeek","homeUpcoming","homeShortcuts"],
+ budget:["pageSectionHero","pageSectionToday","budgetTrendCard","pageSectionWeekList"],
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
  accounts:["pageSectionFunds","pageSectionAccounts"],
@@ -1183,6 +1183,32 @@ function escapeAttribute(str){ return escapeHTML(str); }
 /* =========================================================
    整合 RENDER 主流程 (單一重繪、無重複迴圈)
 ========================================================= */
+
+function renderDesignCharts(){
+ const ns="http://www.w3.org/2000/svg";
+ const make=(name,attrs={},label)=>{const el=document.createElementNS(ns,name);for(const [k,val] of Object.entries(attrs))el.setAttribute(k,String(val));if(label!==undefined)el.textContent=label;return el;};
+ const create=(id,h,label)=>{const el=document.getElementById(id);el.replaceChildren();const svg=make("svg",{viewBox:"0 0 320 "+h,role:"img","aria-label":label});el.append(svg);return svg;};
+ const focus=getCurrentFocusDate(),week=getWeekByDate(focus),spent=week.days.map(d=>getSpentOnDate(d)),max=Math.max(1,...spent),weekSvg=create("homeWeekChart",104,"本週每日實際支出");
+ week.days.forEach((d,i)=>{const x=12+i*44,y=75,h=65*spent[i]/max;weekSvg.append(make("rect",{x,y:10,width:24,height:65,rx:3,fill:"#edf1f5"}));if(h>0)weekSvg.append(make("rect",{x,y:y-h,width:24,height:h,rx:3,fill:dateKey(d)===dateKey(focus)?"#255887":"#9eb6cd"}));weekSvg.append(make("text",{x:x+12,y:92,"text-anchor":"middle","font-size":11,fill:"#647184"},["日","一","二","三","四","五","六"][d.getDay()]));weekSvg.append(make("title",{},dateKey(d)+" "+formatMoney(spent[i])));});
+ document.getElementById("homeWeekRange").textContent=formatDate(week.start)+"－"+formatDate(week.end);
+ document.getElementById("homeWeekActual").textContent="本週實際消費 "+formatMoney(spent.reduce((a,b)=>a+b,0))+"（含活動支出）";
+ const allowance=freeDailyAllowanceWithFuture(focus),used=ordinarySpentOnDate(focus);
+ document.getElementById("homeProgressFill").style.width=(allowance>0?Math.min(100,used/allowance*100):used>0?100:0)+"%";
+ document.getElementById("homeUsed").textContent="日常已用 "+formatMoney(used);
+ document.getElementById("homeAllowance").textContent="日常預算 "+formatMoney(allowance);
+ const plans=document.getElementById("homeUpcomingList");plans.replaceChildren();
+ const upcoming=getFutureForMonth().filter(x=>!x.closed&&x.date>=dateKey(focus)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,2);
+ if(!upcoming.length){const p=document.createElement("p");p.className="chart-caption";p.textContent="目前沒有近期支出規劃。";plans.append(p);}
+ for(const item of upcoming){const row=document.createElement("div");row.className="home-plan-row";const left=document.createElement("div"),name=document.createElement("strong"),sub=document.createElement("small"),amount=document.createElement("span");name.textContent=item.name;sub.textContent=item.date+" · 尚未使用預留";amount.textContent=formatMoney(futureRemainingForItem(item));left.append(name,sub);row.append(left,amount);plans.append(row);}
+ const days=getMonthDays(),vals=days.map(d=>freeDailyAllowanceWithFuture(d)),top=Math.max(1,...vals),trend=create("budgetTrend",132,"本月每日建議日常預算");
+ const x=i=>26+i*282/Math.max(1,days.length-1),y=n=>98-82*n/top;
+ for(const f of [0,.5,1]){trend.append(make("line",{x1:26,x2:308,y1:y(top*f),y2:y(top*f),stroke:"#e3e8ed","stroke-dasharray":"3 3"}),make("text",{x:22,y:y(top*f)+3,"text-anchor":"end","font-size":9,fill:"#647184"},Math.round(top*f)));}
+ const pts=vals.map((n,i)=>x(i)+","+y(n)).join(" ");
+ trend.append(make("polygon",{points:x(0)+",98 "+pts+" "+x(days.length-1)+",98",fill:"#eaf1f8"}),make("polyline",{points:pts,fill:"none",stroke:"#255887","stroke-width":2,"stroke-linejoin":"round"}));
+ const eventDates=new Set(getFutureForMonth().filter(i=>!i.closed).map(i=>i.date));
+ days.forEach((d,i)=>{if(eventDates.has(dateKey(d)))trend.append(make("circle",{cx:x(i),cy:y(vals[i]),r:3,fill:"#93672f"}));if(i===0||i===days.length-1||(i+1)%7===0)trend.append(make("text",{x:x(i),y:115,"text-anchor":"middle","font-size":10,fill:"#647184"},d.getDate()+"日"));});
+}
+
 function render(){
     renderHeader();
     renderExpenseManager();
@@ -1200,6 +1226,7 @@ function render(){
     renderFuture();
     renderRecords();
     renderSavings();
+    renderDesignCharts();
     activateTab(currentTab,false);
 }
 
@@ -1235,7 +1262,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.6.0";
+const APP_VERSION="4.0.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
