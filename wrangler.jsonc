@@ -2,7 +2,12 @@
   "name": "week-save",
   "compatibility_date": "2026-12-12",
   "assets": {
-    "directory": "./public"
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api",
+      "/api/*"
+    ]
   },
   "workers_dev": true,
   "preview_urls": false,
@@ -12,5 +17,6 @@
       "database_name": "week-save-db",
       "database_id": "2a368847-2257-45ab-aa48-d57eac23c67c"
     }
-  ]
+  ],
+  "main": "src/worker.js"
 }
