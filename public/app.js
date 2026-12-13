@@ -862,7 +862,7 @@ function setupPages(){
  const content=document.getElementById("pageContent");
  for(const id of new Set(Object.values(PAGE_MAP).flat())){const el=document.getElementById(id);if(el)content.append(el);}
  const old=document.querySelector(".main-grid");if(old)old.hidden=true;
- const release=document.querySelector(".release-panel");document.getElementById("pageSectionSettings").before(release);
+ const release=document.querySelector(".release-panel");content.before(release);release.classList.remove("line-page-hidden");
 }
 function activateTab(page,scroll=true){
  if(page==="record"){openTransactionChooser();return;}
@@ -878,7 +878,7 @@ function activateTab(page,scroll=true){
  document.getElementById("budgetTabs").hidden=group!=="budget";
  document.querySelectorAll("#budgetTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===page)));
  document.querySelector(".header-actions").hidden=["accounts","more","settings"].includes(page);
- document.querySelector(".release-panel").hidden=page!=="settings";
+ const release=document.querySelector(".release-panel");release.classList.remove("line-page-hidden");release.hidden=page!=="settings";
  const cloud=document.getElementById("cloudSyncPanel");if(cloud)cloud.hidden=page!=="settings";
  document.getElementById("releaseShortcut").hidden=page==="settings"||!document.getElementById("applyRelease")||document.getElementById("applyRelease").hidden;
  if(scroll)window.scrollTo({top:0,behavior:"auto"});
@@ -1236,7 +1236,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.5.1";
+const APP_VERSION="3.5.2";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
