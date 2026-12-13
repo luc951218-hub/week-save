@@ -484,7 +484,7 @@ function renderHeroAndToday(){
         status.textContent = `✓ 今日已用 ${formatMoney(todaySpent)}，扣除未來預留後尚可使用 ${formatMoney(todayRemaining)}`;
     }else{
         status.className = "today-status over";
-        status.textContent = `⚠️ 今日已超支 ${formatMoney(Math.abs(todayRemaining))}；後續每日預算將重新分配`;
+        status.textContent = `今日已超支 ${formatMoney(Math.abs(todayRemaining))}；後續每日預算將重新分配`;
     }
 
     const todayFutureBox = document.getElementById("budgetV2TodayFuture");
@@ -492,14 +492,14 @@ function renderHeroAndToday(){
     if(!todayFutures.length){
         todayFutureBox.innerHTML = `
             <div class="v2-today-future">
-                <strong>📌 今日無大型預計支出</strong>
+                <strong><svg class="ww-icon ww-icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21v-7M6 14h12l-3-4V4H9v6l-3 4Z"/></svg> 今日無大型預計支出</strong>
                 <span>今日預算不因前幾天的節省累積而增加，維持規律花費。</span>
             </div>
         `;
     }else{
         todayFutureBox.innerHTML = `
             <div class="v2-today-future has-future">
-                <strong>⚠️ 今日已有大型預計支出</strong>
+                <strong><svg class="ww-icon ww-icon-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m12 3 10 18H2L12 3Zm0 6v5m0 3h.01"/></svg> 今日已有大型預計支出</strong>
                 ${todayFutures.map(item => {
                     const tot = Number(item.total || 0);
                     const sp = v2FutureSpentForItem(item);
@@ -567,7 +567,7 @@ function getAIAdviceForDay(day){
     const todayEvents = events.filter(e => diffDays(day, e.date) === 0);
     if(todayEvents.length){
         const total = todayEvents.reduce((sum,e) => sum + e.amount, 0);
-        return { cls: "ai-warning", text: `🔴 行程預計 ${formatMoney(total)}` };
+        return { cls: "ai-warning", text: `行程預計 ${formatMoney(total)}` };
     }
 
     const upcoming = events.map(e => ({...e, days: diffDays(day, e.date)}))
@@ -579,9 +579,9 @@ function getAIAdviceForDay(day){
         const daily = freeDailyAllowanceWithFuture(day);
         const recommended = Math.max(0, Math.floor(daily));
         if(daily < 200){
-            return { cls: "ai-warning", text: `🔴 ${e.days}天後 ${e.item.name}｜需節約` };
+            return { cls: "ai-warning", text: `${e.days}天後 ${e.item.name}｜需節約` };
         }
-        return { cls: "ai-plan", text: `🤖 ${e.days}天後 ${e.item.name}｜建議 ${formatMoney(recommended)}` };
+        return { cls: "ai-plan", text: `${e.days}天後 ${e.item.name}｜建議 ${formatMoney(recommended)}` };
     }
 
     const justPassed = events.map(e => ({...e, days: diffDays(day, e.date)}))
@@ -589,7 +589,7 @@ function getAIAdviceForDay(day){
         .sort((a,b) => b.days - a.days);
 
     if(justPassed.length){
-        return { cls: "ai-after", text: `🤖 行程已過｜恢復日常` };
+        return { cls: "ai-after", text: `行程已過｜恢復日常` };
     }
 
     return null;
@@ -630,10 +630,10 @@ function renderCalendar(){
 
         let eventsHTML = "";
         futureItems.forEach(item => {
-            eventsHTML += `<div class="calendar-event">✈️ ${escapeHTML(item.name)} ${formatMoney(item.total)}</div>`;
+            eventsHTML += `<div class="calendar-event"><svg class="ww-icon ww-icon-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 2 9 15m13-13-7 20-4-9-9-4 20-7Z"/></svg> ${escapeHTML(item.name)} ${formatMoney(item.total)}</div>`;
         });
         fixedItems.forEach(item => {
-            eventsHTML += `<div class="calendar-fixed">💳 ${escapeHTML(item.name)} ${formatMoney(item.amount)}</div>`;
+            eventsHTML += `<div class="calendar-fixed"><svg class="ww-icon ww-icon-credit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg> ${escapeHTML(item.name)} ${formatMoney(item.amount)}</div>`;
         });
 
         const ai = getAIAdviceForDay(day);
@@ -737,12 +737,12 @@ function renderFuture(){
 
                 <div style="display:flex;justify-content:flex-end;gap:7px;margin-top:10px;flex-wrap:wrap;">
                     <button class="small-btn" type="button" onclick="addFutureDetail('${escapeAttribute(item.id)}')">＋ 新增明細</button>
-                    <button class="small-btn" type="button" onclick="editFuture('${escapeAttribute(item.id)}')">✏️ 編輯行程</button>
-                    <button class="small-btn delete" type="button" onclick="deleteFuture('${escapeAttribute(item.id)}')">🗑️ 刪除行程</button>
+                    <button class="small-btn" type="button" onclick="editFuture('${escapeAttribute(item.id)}')"><svg class="ww-icon ww-icon-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m4 16 12-12 4 4L8 20H4v-4zm9-9 4 4"/></svg> 編輯行程</button>
+                    <button class="small-btn delete" type="button" onclick="deleteFuture('${escapeAttribute(item.id)}')"><svg class="ww-icon ww-icon-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg> 刪除行程</button>
                 </div>
             </div>
             <div class="v2-future-plan">
-                ${remaining > 0 ? `📌 已納入本月規劃預留：${formatMoney(remaining)}｜已花 ${formatMoney(spent)}` : `✅ 本筆支出已使用完畢：${formatMoney(total)}`}
+                ${remaining > 0 ? `<svg class="ww-icon ww-icon-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21v-7M6 14h12l-3-4V4H9v6l-3 4Z"/></svg> 已納入本月規劃預留：${formatMoney(remaining)}｜已花 ${formatMoney(spent)}` : `<svg class="ww-icon ww-icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg> 本筆支出已使用完畢：${formatMoney(total)}`}
             </div>
         `;
         container.appendChild(div);
@@ -1227,7 +1227,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="3.4.0";
+const APP_VERSION="3.4.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
