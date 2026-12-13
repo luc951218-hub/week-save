@@ -1210,3 +1210,6 @@ button .ww-icon{color:inherit}
 .release-shortcut button span{float:right}
 #cloudSyncPanel[hidden]{display:none!important}
 @media(max-width:600px){.header{gap:6px}.header-actions{grid-template-columns:minmax(0,1fr)}.page-heading{margin:12px 0}.page-heading h2{font-size:20px}.shortcut-grid button{padding:9px}.logo-area h1{font-size:24px}}
+
+/* Persistent update entry */
+.header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;row-gap:10px}.header .header-actions{grid-column:1/-1}.header-update{position:relative;display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:7px 12px;border:1px solid var(--border);border-radius:12px;background:#fff;color:var(--primary);font-size:12px;font-weight:600;white-space:nowrap}.header-update svg{width:18px;height:18px}.header-update i{position:absolute;right:4px;top:4px;width:8px;height:8px;background:#e5484d;border:1px solid white;border-radius:50%}.header-update:focus-visible{outline:2px solid var(--primary);outline-offset:2px}@media(max-width:600px){.header{align-items:center;gap:8px}.header-update{padding:6px 10px}}
