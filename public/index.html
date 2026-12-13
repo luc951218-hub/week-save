@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>週週記｜個人預算管理</title>
 
-<link rel="stylesheet" href="styles.css?v=3.0.1">
+<link rel="stylesheet" href="styles.css?v=3.1.0">
 </head>
 
 <body>
@@ -33,7 +33,7 @@
     </header>
     <section class="release-panel" aria-label="系統更新">
         <div class="release-row">
-            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.0.1</span>
+            <span id="updateStatus" role="status" aria-live="polite">目前版本 V3.1.0</span>
             <button class="secondary-btn" type="button" id="checkReleaseBtn" onclick="checkRelease(true)">檢查更新</button>
             <button class="add-btn" type="button" id="applyRelease" hidden onclick="applyRelease()">立即更新</button>
         </div>
@@ -52,7 +52,7 @@
         <div class="summary-card">
             <div class="summary-label">📅 今天可以使用</div>
             <div class="summary-value" id="summaryToday">$0</div>
-            <div class="summary-small">依剩餘天數平均分配</div>
+            <div class="summary-small">依本週剩餘天數分配</div>
         </div>
 
         <div class="summary-card">
@@ -64,7 +64,7 @@
         <div class="summary-card">
             <div class="summary-label">🏦 預計存款</div>
             <div class="summary-value" id="summarySavings">$0</div>
-            <div class="summary-small">包含每週剩餘金額</div>
+            <div class="summary-small">已結束週結餘及手動存款</div>
         </div>
     </section>
 
@@ -74,11 +74,12 @@
             <div>
                 <div class="card-title">🎯 預算重算中心</div>
                 <div class="card-subtitle" id="v2BudgetSubtitle">
-                    固定月預算 $15,000｜依當月實際天數分配｜省下直接存款、超支才重分配
+                    每月獨立設定｜週日開始｜週結餘轉存、超支重分配
                 </div>
             </div>
         </div>
 
+        <div class="v2-budget-note" style="margin:12px 0"><strong>本月預算設定 · <span id="budgetMonthLabel"></span></strong><div class="form-group" style="margin:10px 0"><label for="monthlyBudgetInput">每月總預算（元）</label><input id="monthlyBudgetInput" type="number" min="0" step="1"></div><div class="form-group"><label for="reserveInput">預備金（元）</label><input id="reserveInput" type="number" min="0" step="1"></div><button type="button" class="add-btn" onclick="saveBudgetSettings()">儲存並重算</button><div style="margin-top:8px">已保留預備金：<strong id="reserveSummary"></strong></div></div>
         <div class="v2-budget-grid">
             <div class="v2-stat">
                 <div class="v2-stat-label">固定月預算</div>
@@ -101,7 +102,7 @@
                 <div class="v2-stat-value" id="v2StatOverage">$0</div>
             </div>
             <div class="v2-stat save">
-                <div class="v2-stat-label">本月已存</div>
+                <div class="v2-stat-label">本月預計存款</div>
                 <div class="v2-stat-value" id="v2StatSavings">$0</div>
             </div>
         </div>
@@ -159,7 +160,7 @@
                 <div class="card-header">
                     <div>
                         <div class="card-title">📆 每週預算</div>
-                        <div class="card-subtitle">固定月預算扣除固定支出後，依當月週數分配</div>
+                        <div class="card-subtitle">扣除固定支出、預備金、存款及未來預留後，按週內天數分配</div>
                     </div>
                 </div>
                 <div class="week-list" id="weekList"></div>
@@ -366,7 +367,7 @@
     </div>
 </div>
 
-<script src="app.js?v=3.0.1"></script>
+<script src="app.js?v=3.1.0"></script>
 
 </body>
 </html>
