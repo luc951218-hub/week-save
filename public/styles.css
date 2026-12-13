@@ -1134,3 +1134,16 @@ body{width:100%;min-width:0}
 
 /* Multi-account mobile layout */
 .form-group[hidden]{display:none!important}.fund-grid>div:last-child{grid-column:1/-1}#pageSectionAccounts .modal-actions>button{min-width:0;white-space:normal;overflow-wrap:anywhere}@media(max-width:600px){#pageSectionAccounts .modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#pageSectionAccounts .modal-actions>button:last-child{grid-column:1/-1}}
+
+/* V3.4.1 Unified inline vector icon system */
+.ww-icon{width:1.15em;height:1.15em;display:inline-block;vertical-align:-.18em;flex-shrink:0;color:var(--primary)}
+.logo-area h1,.card-title,.modal-title,.summary-label{line-height:1.4}
+.logo-area h1 .ww-icon{width:1.12em;height:1.12em;vertical-align:-.15em}
+.summary-card.main .ww-icon,.week-hero .ww-icon{color:inherit}
+.summary-label .ww-icon{margin-right:2px}
+button .ww-icon{color:inherit}
+.calendar-event .ww-icon,.calendar-fixed .ww-icon{width:1em;height:1em;color:inherit}
+.small-btn.delete .ww-icon{color:inherit}
+.ww-icon-alert{color:var(--red)}
+.ww-icon-check{color:var(--green)}
+@media(max-width:600px){.calendar-event .ww-icon,.calendar-fixed .ww-icon{display:none}.card-title .ww-icon{width:1.05em;height:1.05em}.logo-area h1{font-size:26px}}
