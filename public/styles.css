@@ -1395,3 +1395,6 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 .life-info[hidden]{display:none!important}
 #lifeFundingOverview .net-warning{margin:10px 0 0;padding:10px 12px;background:#fff1f1;border-radius:8px;overflow-wrap:anywhere}
 @media(max-width:360px){#lifeFundingOverview{padding:12px!important}#lifeFundingOverview .card-header{gap:6px}#lifeFundingOverview .card-title{font-size:15px}}
+
+/* V4.8.2 — expose the exact entries counted by the allocation warning. */
+#lifeFundingIssues[hidden]{display:none!important}#lifeFundingIssues .account-issue-title{margin:14px 0 6px;font-size:13px} .life-issue-item{border-top:1px solid var(--border);padding:10px 0;min-width:0} .life-issue-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px}.life-issue-top strong:first-child{min-width:0;overflow-wrap:anywhere}.life-issue-top strong:last-child{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}.life-issue-meta,.life-issue-reason{margin:4px 0;color:var(--sub);font-size:12px;line-height:1.55;overflow-wrap:anywhere}.life-issue-action{margin-top:4px;text-align:left;min-height:34px}.life-issue-highlight{background:#edf3f8;outline:2px solid #7e9fbd;outline-offset:3px;scroll-margin-block:100px}
