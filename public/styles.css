@@ -1378,3 +1378,20 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 .advance-row{border-bottom:1px solid var(--border);padding:12px 0;overflow-wrap:anywhere}.advance-row .secondary-btn{margin:4px 6px 4px 0}.record-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;gap:5px!important}
 
 #fixedList .saving-item{flex-wrap:wrap;gap:8px}#fixedList .saving-item>div:last-child{flex-wrap:wrap;justify-content:flex-end;gap:6px!important;margin-left:auto}
+
+/* V4.8.1: living-fund section uses normal card insets, not the edge-to-edge hero. */
+#lifeFundingOverview{padding:16px!important;overflow:hidden;box-sizing:border-box;min-width:0}
+#lifeFundingOverview .card-header{display:flex;align-items:flex-start;gap:10px;margin:0 0 10px}
+#lifeFundingOverview .card-header>div{flex:1;min-width:0}
+#lifeFundingOverview .card-title{line-height:1.4;overflow-wrap:anywhere}
+#lifeFundingOverview .card-subtitle{line-height:1.5;margin-top:4px}
+#lifeFundingOverview .card-header button{white-space:nowrap;flex-shrink:0;padding:4px 0;max-width:40%}
+#lifeFundingOverview .net-overview-row{margin:0;gap:10px;padding:11px 0}
+#lifeFundingOverview .net-overview-row>span{min-width:0;flex:1;overflow-wrap:anywhere}
+#lifeFundingOverview .net-overview-row>strong{flex-shrink:0;text-align:right;font-variant-numeric:tabular-nums}
+#lifeFundingOverview .life-pending{color:var(--sub);font-size:12px;font-weight:500}
+#lifeFundingOverview .fund-note{margin:12px 0 0;line-height:1.6}
+.life-info{color:#536477;background:#f0f4f7;border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.65;margin:10px 0 0;overflow-wrap:anywhere;white-space:normal}
+.life-info[hidden]{display:none!important}
+#lifeFundingOverview .net-warning{margin:10px 0 0;padding:10px 12px;background:#fff1f1;border-radius:8px;overflow-wrap:anywhere}
+@media(max-width:360px){#lifeFundingOverview{padding:12px!important}#lifeFundingOverview .card-header{gap:6px}#lifeFundingOverview .card-title{font-size:15px}}
