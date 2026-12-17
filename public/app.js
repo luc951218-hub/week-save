@@ -53,24 +53,126 @@ function chooseTransaction(kind){
  openAccountMovement(kind);
 }
 function movementAccountLabel(k){return k==="debit"?"中信銀行":paymentLabel(k);}
+
+// Current-month earmarked cash is separate from consumption budget and account balances.
+const LIFE_ACCOUNTS=["bank","debit","cash"];
+function lifeInitial(key){
+ const s=data.lifeFunding?.[key],budget=settlementData(key).budget+carriedReturns(key);
+ if(s&&typeof s.date==="string"&&s.date.slice(0,7)===key&&LIFE_ACCOUNTS.every(k=>Number.isFinite(s[k])&&s[k]>=0))return {...s,confirmed:true};
+ return {date:key+"-01",bank:budget,debit:0,cash:0,confirmed:false};
+}
+function calculateLifeFunding(entries,initial,today,records){
+ const cash=Object.fromEntries(LIFE_ACCOUNTS.map(k=>[k,Number(initial[k])||0]));let unknown=0;
+ for(const r of entries.filter(r=>r.date>=initial.date&&r.date<=today).sort((a,b)=>a.date.localeCompare(b.date))){
+  const n=Number(r.amount)||0;
+  if(LIFE_ACCOUNTS.includes(r.type)){if(r.budgetSource!=="savings")cash[r.type]-=n;continue;}
+  if(r.type==="unknown"){if(r.budgetSource!=="savings")unknown++;continue;}
+  if(["transfer","withdraw","deposit","payment"].includes(r.type)){
+   const from=r.type==="withdraw"?"bank":r.type==="deposit"?"cash":r.from||"bank",to=r.type==="withdraw"?"cash":r.type==="deposit"?"bank":r.to;
+   if(!["monthly","savings"].includes(r.fundingSource)){unknown++;continue;}
+   if(r.fundingSource==="monthly"&&LIFE_ACCOUNTS.includes(from)){cash[from]-=n;if(r.type!=="payment"&&LIFE_ACCOUNTS.includes(to))cash[to]+=n;}
+  }
+  if(r.type==="reimbursement"&&r.allocation==="budget"&&LIFE_ACCOUNTS.includes(r.to)){
+   const original=records.find(x=>x.id===r.recordId);
+   if(original&&original.budgetSource!=="savings"&&original.date.slice(0,7)===today.slice(0,7))cash[r.to]+=n;
+  }
+  if(r.type==="adjustment")unknown++;
+ }
+ return {cash,unknown,initial};
+}
+function lifeFunding(entries=accountEntries(),records=data.records||[]){
+ const today=dateKey(new Date()),initial=lifeInitial(today.slice(0,7));
+ const missing=records.filter(r=>!["bank","debit","cash","credit"].includes(r.method)).map(r=>({...r,type:"unknown"}));
+ return calculateLifeFunding([...entries,...missing],initial,today,records);
+}
+function lifeSum(cash){return LIFE_ACCOUNTS.reduce((n,k)=>n+cash[k],0);}
+function lifeWarnings(t,life){
+ const notes=[];
+ if(!t)notes.push("請先設定帳戶期初餘額，才能核對資金。");
+ else{
+  for(const k of LIFE_ACCOUNTS){
+   if(k==="debit"&&data.accountOpening.debit===undefined){notes.push("中信餘額未設定。");continue;}
+   if(t[k]<0)notes.push(movementAccountLabel(k)+"帳面餘額不足 "+formatMoney(-t[k])+"。");
+   if(life.cash[k]<0)notes.push(movementAccountLabel(k)+"的本月生活費資金不足 "+formatMoney(-life.cash[k])+"，請核對來源或調整分配。");
+   else if(t[k]<life.cash[k])notes.push(movementAccountLabel(k)+"不足以保留已歸屬生活費 "+formatMoney(life.cash[k]-t[k])+"。");
+  }
+  const short=Math.max(0,Math.max(0,t.credit)-t.bank-t.debit);if(short>0)notes.push("兩銀行不足以覆蓋帳本待繳卡費 "+formatMoney(short)+"。");
+ }
+ const key=dateKey(new Date()).slice(0,7),reserve=data.monthBudgets?.[key]?.reserve??DEFAULT_RESERVE;if(settlementData(key).net<reserve)notes.push("本月生活費結餘已低於預備金 "+formatMoney(reserve)+"。");
+ if(!life.initial.confirmed)notes.push("尚未確認月初分配，暫以本月預算全數放在主要銀行估算。");
+ if(life.unknown)notes.push("有 "+life.unknown+" 筆來源未確認／對帳調整，分配僅供參考。");
+ return notes;
+}
+function renderLifeFunding(){
+ const life=lifeFunding(),t=fundTotals(),today=dateKey(new Date()),key=today.slice(0,7),s=settlementData(key),reserve=data.monthBudgets?.[key]?.reserve??DEFAULT_RESERVE;
+ document.getElementById("lifeFundingMonth").textContent=key+" · "+(life.initial.confirmed?"依已確認起算分配":"暫估，尚未確認分配");
+ document.getElementById("lifeFundingBudget").textContent=formatMoney(s.net);
+ for(const k of LIFE_ACCOUNTS){document.getElementById("lifeFunding-"+k).textContent=formatMoney(life.cash[k]);document.getElementById("lifeLabel-"+k).textContent=movementAccountLabel(k);}
+ document.getElementById("lifeFundingTotal").textContent=formatMoney(lifeSum(life.cash));
+ document.getElementById("lifeFundingReserve").textContent=formatMoney(reserve);
+ const notes=lifeWarnings(t,life),el=document.getElementById("lifeFundingWarning");el.textContent=notes.join(" ");el.hidden=!notes.length;
+}
+function openLifeFunding(){
+ const x=lifeInitial(dateKey(new Date()).slice(0,7));document.getElementById("lifeStartDate").value=x.date;
+ for(const k of LIFE_ACCOUNTS){document.getElementById("lifeStart-"+k).value=x[k];document.getElementById("lifeStartLabel-"+k).textContent=movementAccountLabel(k);}
+ document.getElementById("lifeFundingModal").classList.add("show");
+}
+function saveLifeFunding(){
+ const date=document.getElementById("lifeStartDate").value,key=dateKey(new Date()).slice(0,7),x={date};
+ if(!validActualDate(date)||date.slice(0,7)!==key){alert("起算日必須是本月已到的日期。");return;}
+ for(const k of LIFE_ACCOUNTS){const raw=document.getElementById("lifeStart-"+k).value,n=Number(raw);if(raw===""||!Number.isFinite(n)||n<0){alert("請完整輸入非負金額。");return;}x[k]=n;}
+ if(!confirm("確認 "+date+" 當日交易前的生活費資金分配？此設定不會修改預算或帳戶實際餘額。"))return;
+ (data.lifeFunding??={})[key]=x;saveData();closeModal("lifeFundingModal");render();
+}
+function movementProjection(type,from,to,amount,date,source){
+ const entries=accountEntries().filter(r=>r.id!==editingMovementId);
+ const before=fundTotals(entries),prior=lifeFunding(entries),nextEntries=[...entries,{type,from,to,amount,date,fundingSource:source}];
+ return {before,prior,after:fundTotals(nextEntries),life:lifeFunding(nextEntries)};
+}
+function movementWarning(p,from,amount,source,type,date){
+ const notes=[];
+ if(!p.before||!p.after){notes.push("尚未設定帳戶餘額，無法核對。");return notes;}
+ if(data.accountOpening&&date<data.accountOpening.date)notes.push("交易早於帳戶起算日，不會反映於帳面餘額。");
+ if(type!=="income"&&p.before[from]<amount)notes.push("轉出帳戶帳面餘額不足。");
+ if(date>=p.prior.initial.date&&type!=="income"){
+  if(source==="monthly"&&p.prior.cash[from]<amount)notes.push("所選帳戶的本月生活費資金不足。");
+  if(source==="savings"&&p.after[from]<Math.max(0,p.life.cash[from]))notes.push("非本月生活費資金不足，可能動用已保留的生活費。");
+ }
+ notes.push(...lifeWarnings(p.after,p.life));
+ return [...new Set(notes)];
+}
+
 function renderMovementImpact(){
  const type=document.getElementById("movementType").value,from=document.getElementById("movementFrom").value,to=document.getElementById("movementTo").value;
  document.getElementById("movementFromGroup").hidden=type==="income";
  document.getElementById("movementToGroup").hidden=type==="payment";document.getElementById("movementBillGroup").hidden=type!=="payment";if(type==="payment")refreshBillChoices(editingMovementId?document.getElementById("movementBill").value:null);
- document.getElementById("movementImpact").textContent=type==="income"?movementAccountLabel(to)+" 增加；生活預算不變。":type==="payment"?movementAccountLabel(from)+" 減少、信用卡負債減少；生活預算不變。":movementAccountLabel(from)+" → "+movementAccountLabel(to)+"；總資產及生活預算不變。";
+ const group=document.getElementById("movementSourceGroup"),source=document.getElementById("movementSource").value,amount=Number(document.getElementById("movementAmount").value),date=document.getElementById("movementDate").value;
+ group.hidden=type==="income";
+ const message=type==="income"?movementAccountLabel(to)+" 增加；生活預算不變。":type==="payment"?movementAccountLabel(from)+" 減少、信用卡負債減少；生活預算不再扣一次。":movementAccountLabel(from)+" → "+movementAccountLabel(to)+"；總資產及生活預算不變。";
+ document.getElementById("movementImpact").textContent=message;
+ const preview=document.getElementById("movementPreview"),warning=document.getElementById("movementWarning");preview.replaceChildren();warning.hidden=true;
+ if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0||(type==="transfer"&&from===to))return;
+ const p=movementProjection(type,from,to,amount,date,source);
+ const row=(label,value)=>{const r=document.createElement("div");r.className="account-period";const l=document.createElement("span"),v=document.createElement("strong");l.textContent=label;v.textContent=value;r.append(l,v);preview.append(r);};
+ if(p.after)for(const k of LIFE_ACCOUNTS.filter(k=>type==="income"?k===to:type==="payment"?k===from:k===from||k===to)){row(movementAccountLabel(k)+" 帳面餘額",formatMoney(p.before[k])+" → "+formatMoney(p.after[k]));if(date>=p.prior.initial.date&&type!=="income"&&source)row("其中本月生活費資金（估算）",formatMoney(p.prior.cash[k])+" → "+formatMoney(p.life.cash[k]));}
+ row("本月生活費預算結餘（不變）",formatMoney(settlementData(dateKey(new Date()).slice(0,7)).net));
+ const notes=movementWarning(p,from,amount,source,type,date);if(type!=="income"&&!source)notes.unshift("請選擇資金來源後再確認。");
+ warning.textContent=notes.join(" ");warning.hidden=!notes.length;
 }
 function openAccountMovement(kind="all"){editingMovementId=null;document.getElementById("movementTitle").textContent="新增帳戶流水";document.getElementById("movementBill").value="";
  const select=document.getElementById("movementType"),allowed=kind==="transfer"?["transfer"]:kind==="income"?["income"]:kind==="payment"?["payment"]:["income","transfer","payment"];
  for(const opt of select.options){opt.hidden=!allowed.includes(opt.value);opt.disabled=!allowed.includes(opt.value);}
- select.value=allowed[0];document.getElementById("movementFrom").value="bank";document.getElementById("movementTo").value=kind==="transfer"?"debit":"bank";renderMovementImpact();
- document.getElementById("movementDate").value=dateKey(new Date());refreshBillChoices();document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";document.getElementById("accountModal").classList.add("show");
+ select.value=allowed[0];document.getElementById("movementFrom").value="bank";document.getElementById("movementTo").value=kind==="transfer"?"debit":"bank";document.getElementById("movementSource").value="";
+ document.getElementById("movementDate").value=dateKey(new Date());refreshBillChoices();document.getElementById("movementAmount").value="";document.getElementById("movementNote").value="";renderMovementImpact();document.getElementById("accountModal").classList.add("show");
 }
 function saveAccountMovement(){
  const date=document.getElementById("movementDate").value,type=document.getElementById("movementType").value,amount=Number(document.getElementById("movementAmount").value),note=document.getElementById("movementNote").value.trim(),from=document.getElementById("movementFrom").value,to=document.getElementById("movementTo").value;
  if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0||!["income","transfer","payment"].includes(type)){alert("請輸入有效日期及金額");return;}
  if(type==="transfer"&&from===to){alert("轉出與轉入帳戶不可相同");return;}
  if(type==="payment"&&from==="cash"){alert("請選擇銀行扣款帳戶");return;}
- const billDue=type==="payment"?document.getElementById("movementBill").value:"";if(billDue&&dateKey(parseDate(billDue))!==billDue){alert("請輸入有效帳期");return;}const rows=data.accountMovements??=[],index=rows.findIndex(r=>r.id===editingMovementId);if(editingMovementId&&index<0){alert("原紀錄已不存在");return;}const r={...(index>=0?rows[index]:{}),id:editingMovementId||crypto.randomUUID(),date,type,amount,note,from,to,billDue};if(index>=0)rows[index]=r;else rows.push(r);editingMovementId=null;saveData();closeModal("accountModal");render();
+ const fundingSource=type==="income"?"":document.getElementById("movementSource").value;if(type!=="income"&&!["monthly","savings"].includes(fundingSource)){alert("請選擇轉出／繳款資金來源");return;}
+ const projection=movementProjection(type,from,to,amount,date,fundingSource),notes=movementWarning(projection,from,amount,fundingSource,type,date);if(notes.length&&!confirm(notes.join("\n")+"\n仍要儲存這筆帳戶流水？"))return;
+ const billDue=type==="payment"?document.getElementById("movementBill").value:"";if(billDue&&dateKey(parseDate(billDue))!==billDue){alert("請輸入有效帳期");return;}const rows=data.accountMovements??=[],index=rows.findIndex(r=>r.id===editingMovementId);if(editingMovementId&&index<0){alert("原紀錄已不存在");return;}const r={...(index>=0?rows[index]:{}),id:editingMovementId||crypto.randomUUID(),date,type,amount,note,from,to,billDue,fundingSource};if(index>=0)rows[index]=r;else rows.push(r);editingMovementId=null;saveData();closeModal("accountModal");render();
 }
 function deleteMovement(id){if(!confirm("刪除這筆帳戶流水？"))return;data.accountMovements=(data.accountMovements||[]).filter(x=>x.id!==id);saveData();render();}
 function confirmFixedCharge(id){
@@ -91,7 +193,7 @@ let editingMovementId=null;
 function openReconcile(){if(!data.accountOpening){setOpeningBalances();return;}document.getElementById("reconcileActual").value="";document.getElementById("reconcileNote").value="";renderReconcile();document.getElementById("reconcileModal").classList.add("show");}
 function renderReconcile(){const k=document.getElementById("reconcileAccount").value,t=fundTotals(),raw=document.getElementById("reconcileActual").value;document.getElementById("reconcileBook").textContent=t?formatMoney(t[k]):"未設定";document.getElementById("reconcileDiff").textContent=t&&raw!==""?formatMoney(Number(raw)-t[k]):"—";}
 function saveReconcile(){const k=document.getElementById("reconcileAccount").value,t=fundTotals(),raw=document.getElementById("reconcileActual").value,n=Number(raw),note=document.getElementById("reconcileNote").value.trim();if(!t||!["bank","debit","cash","credit"].includes(k)||!raw||!Number.isFinite(n)||n<0||!note){alert("請填實際餘額及原因");return;}if(k==="debit"&&data.accountOpening.debit===undefined){alert("請先設定期初餘額");return;}const amount=n-t[k];if(!confirm("確認調整 "+formatMoney(amount)+"？已知漏記支出請補登原交易。"))return;(data.accountMovements??=[]).push({id:crypto.randomUUID(),date:dateKey(new Date()),type:"adjustment",account:k,amount,note,observed:n,previousBalance:t[k]});saveData();closeModal("reconcileModal");render();}
-function editMovement(id){const r=(data.accountMovements||[]).find(x=>x.id===id);if(!r||r.type==="adjustment")return;openAccountMovement("all");editingMovementId=id;document.getElementById("movementTitle").textContent="編輯帳戶流水";document.getElementById("movementType").value=["withdraw","deposit"].includes(r.type)?"transfer":r.type;document.getElementById("movementDate").value=r.date;document.getElementById("movementAmount").value=r.amount;document.getElementById("movementNote").value=r.note||"";document.getElementById("movementFrom").value=r.type==="deposit"?"cash":r.from||"bank";document.getElementById("movementTo").value=r.type==="withdraw"?"cash":r.to||"bank";refreshBillChoices(r.billDue||"");renderMovementImpact();}
+function editMovement(id){const r=(data.accountMovements||[]).find(x=>x.id===id);if(!r||r.type==="adjustment")return;openAccountMovement("all");editingMovementId=id;document.getElementById("movementTitle").textContent="編輯帳戶流水";document.getElementById("movementType").value=["withdraw","deposit"].includes(r.type)?"transfer":r.type;document.getElementById("movementDate").value=r.date;document.getElementById("movementAmount").value=r.amount;document.getElementById("movementNote").value=r.note||"";document.getElementById("movementFrom").value=r.type==="deposit"?"cash":r.from||"bank";document.getElementById("movementTo").value=r.type==="withdraw"?"cash":r.to||"bank";document.getElementById("movementSource").value=r.fundingSource||"";refreshBillChoices(r.billDue||"");renderMovementImpact();}
 function calculateCardPeriods(entries,opening,today,dueFor){const periods={};const get=k=>periods[k]??={due:k,charges:0,paid:0};let unallocated=Number(opening.credit)||0;for(const r of entries.filter(x=>x.date>=opening.date&&x.date<=today)){const n=Number(r.amount)||0;if(r.type==="credit")get(dueFor(r.date)).charges+=n;if(r.type==="payment"){if(r.billDue)get(r.billDue).paid+=n;else unallocated-=n;}if(r.type==="adjustment"&&r.account==="credit")unallocated+=n;}return {periods:Object.values(periods).sort((a,b)=>a.due.localeCompare(b.due)),unallocated};}
 
 function billClosingDate(due,opening){const d=parseDate(due);return dateKey(new Date(d.getFullYear(),d.getMonth()-1,opening.cutoff||12));}
@@ -112,7 +214,7 @@ function refreshBillChoices(preferred=null){
  updateBillHint();
 }
 function updateBillHint(){const select=document.getElementById("movementBill"),row=billRows(document.getElementById("movementDate").value||dateKey(new Date()),editingMovementId).find(b=>b.due===select.value);document.getElementById("movementBillHint").textContent=row?"對應帳單尚待繳 "+formatMoney(Math.max(0,row.remaining))+"；"+(row.official!==null?"正式帳單":"依記帳估算")+"。":"未指定帳期；只減少總信用卡負債。";}
-function fillBillAmount(){const row=billRows(document.getElementById("movementDate").value||dateKey(new Date()),editingMovementId).find(b=>b.due===document.getElementById("movementBill").value);if(row&&row.remaining>0)document.getElementById("movementAmount").value=row.remaining;}
+function fillBillAmount(){const row=billRows(document.getElementById("movementDate").value||dateKey(new Date()),editingMovementId).find(b=>b.due===document.getElementById("movementBill").value);if(row&&row.remaining>0){document.getElementById("movementAmount").value=row.remaining;renderMovementImpact();}}
 function openStatement(due=""){
  if(!data.accountOpening){setOpeningBalances();return;}
  const o=data.accountOpening,today=dateKey(new Date()),now=parseDate(today),last=new Date(now.getFullYear(),now.getMonth()-(now.getDate()<(o.cutoff||12)?1:0)+1,o.payDay||1);
@@ -147,10 +249,10 @@ function paintCardSources(parent,b,asOf){
 
 function renderCardManagement(){const box=document.getElementById("cardCycles");box.replaceChildren();const o=data.accountOpening;if(!o){box.textContent="設定期初餘額後即可查看帳期。";return;}const today=dateKey(new Date()),p=calculateCardPeriods(accountEntries(),o,today,cardDue),rows=billRows(today);const row=(label,amount,sub,due)=>{const el=document.createElement("div");el.className="account-period";const a=document.createElement("div"),b=document.createElement("strong"),c=document.createElement("small"),n=document.createElement("strong");b.textContent=label;c.textContent=sub;n.textContent=formatMoney(amount);a.append(b,c);if(due){const pay=document.createElement("button");pay.type="button";pay.className="text-link due-pay-link";pay.textContent=due+" 繳款 ›";pay.onclick=()=>openPaymentForDue(due);a.append(pay);const button=document.createElement("button");button.type="button";button.className="text-link";button.textContent="確認正式帳單";button.onclick=()=>openStatement(due);a.append(button);}el.append(a,n);box.append(el);};row("未分配帳期淨額",p.unallocated,"期初卡費、未指定繳款與對帳差額");for(const b of rows){const d=parseDate(b.due),m=new Date(d.getFullYear(),d.getMonth()-1,1);row(m.getFullYear()+"/"+(m.getMonth()+1)+" 帳單 · "+b.due+" 到期",b.remaining,(b.official!==null?(b.remaining<=0?"已結清／溢繳":"正式帳單待繳"):b.closed?"估算已出帳":"估算未出帳")+" · 已繳 "+formatMoney(b.paid)+(b.official!==null?" · 帳單與記帳差額 "+formatMoney(b.official-b.charges):""),b.closed?b.due:null);paintCardSources(box,b,today);}const note=document.createElement("p");note.className="fund-note";note.textContent="正式帳單只供核對及繳款配對，不會自動增加負債或消費；若有差額請補登漏記或調整帳期。未指定繳款仍獨立列示。";box.append(note);}
 
-function fundTotals(){
+function fundTotals(entries=accountEntries()){
  const o=data.accountOpening;if(!o)return null;
  const t={bank:Number(o.bank)||0,cash:Number(o.cash)||0,debit:Number(o.debit)||0,credit:Number(o.credit)||0},today=dateKey(new Date());
- for(const r of accountEntries().filter(x=>x.date>=o.date&&x.date<=today)){
+ for(const r of entries.filter(x=>x.date>=o.date&&x.date<=today)){
  const n=Number(r.amount)||0;
  switch(r.type){case "reimbursement":if(["bank","debit","cash"].includes(r.to))t[r.to]+=n;break;case "adjustment":if(["bank","debit","cash","credit"].includes(r.account))t[r.account]+=n;break;case "bank":t.bank-=n;break;case "debit":t.debit-=n;break;case "cash":t.cash-=n;break;case "credit":t.credit+=n;break;case "income":t[r.to||"bank"]+=n;break;case "transfer":if(["bank","debit","cash"].includes(r.from)&&["bank","debit","cash"].includes(r.to)){t[r.from]-=n;t[r.to]+=n;}break;case "withdraw":t.bank-=n;t.cash+=n;break;case "deposit":t.bank+=n;t.cash-=n;break;case "payment":t[r.from||"bank"]-=n;t.credit-=n;break;}
  }return t;
@@ -194,7 +296,7 @@ function renderNetOverview(t){
 
 function renderFunds(){
  const t=fundTotals(),set=(id,n)=>document.getElementById(id).textContent=t?formatMoney(n):"未設定";
- renderNetOverview(t);set("fundNet",t?t.bank+t.debit+t.cash-Math.max(0,t.credit):0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
+ renderNetOverview(t);renderLifeFunding();set("fundNet",t?t.bank+t.debit+t.cash-Math.max(0,t.credit):0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
  const warning=document.getElementById("fundWarning");
  warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank+t.debit<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank-t.debit)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
  if(t&&data.accountOpening.debit===undefined){document.getElementById("fundDebit").textContent="待設定";warning.textContent+=" 中信期初餘額尚未設定，目前淨資金僅為暫估。";}
@@ -248,7 +350,7 @@ function renderAccounts(){
  const mov=document.getElementById("accountMovements");mov.replaceChildren();const names={income:"銀行入帳",withdraw:"提款",deposit:"現金存入",payment:"繳卡費",transfer:"資金轉移",adjustment:"對帳調整",reimbursement:"代墊回沖"};
  for(const r of (data.accountMovements||[]).slice().sort((a,b)=>b.date.localeCompare(a.date))){
  const row=document.createElement("div");row.className="account-period";const left=document.createElement("div"),name=document.createElement("strong"),sub=document.createElement("small"),actions=document.createElement("div");actions.className="movement-row-actions";
- name.textContent=(names[r.type]||"流水")+" "+formatMoney(r.amount);sub.textContent=r.date+(r.type==="adjustment"?" · "+paymentLabel(r.account):r.type==="transfer"?" · "+movementAccountLabel(r.from)+" → "+movementAccountLabel(r.to):r.type==="payment"?" · "+movementAccountLabel(r.from||"bank")+(r.billDue?" · 帳期 "+r.billDue:" · 未指定帳期"):r.type==="income"||r.type==="reimbursement"?" · "+movementAccountLabel(r.to||"bank"):"")+(r.note?" · "+r.note:"");left.append(name,sub);
+ name.textContent=(names[r.type]||"流水")+" "+formatMoney(r.amount);sub.textContent=r.date+(r.type==="adjustment"?" · "+paymentLabel(r.account):r.type==="transfer"?" · "+movementAccountLabel(r.from)+" → "+movementAccountLabel(r.to):r.type==="payment"?" · "+movementAccountLabel(r.from||"bank")+(r.billDue?" · 帳期 "+r.billDue:" · 未指定帳期"):r.type==="income"||r.type==="reimbursement"?" · "+movementAccountLabel(r.to||"bank"):"")+(["transfer","withdraw","deposit","payment"].includes(r.type)?" · "+({monthly:"本月生活費資金",savings:"非本月生活費資金"}[r.fundingSource]||"資金來源待確認"):"")+(r.note?" · "+r.note:"");left.append(name,sub);
  if(r.type!=="adjustment"&&r.type!=="reimbursement"){const edit=document.createElement("button");edit.type="button";edit.className="small-btn record-edit";edit.textContent="編輯";edit.onclick=()=>editMovement(r.id);actions.append(edit);}
  const del=document.createElement("button");del.type="button";del.className="small-btn delete";del.textContent="刪除";del.onclick=()=>deleteMovement(r.id);actions.append(del);row.append(left,actions);mov.append(row);}
  for(const id of ["recordMethod","fixedMethod"]){const sel=document.getElementById(id);for(const opt of sel.options)opt.textContent=paymentLabel(opt.value);}
@@ -480,7 +582,7 @@ function renderAdvances(){const box=document.getElementById("advanceList");box.r
 
 function budgetExpenseTotal(records){return records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+netPersonalExpense(r),0);}
 function savingsExpenseTotal(records){return records.filter(isSavingsSpend).reduce((n,r)=>n+netPersonalExpense(r),0);}
-function updateRecordBudgetSource(){const outside=document.getElementById("recordBudgetSource").value==="savings",group=document.getElementById("recordFutureGroup"),select=document.getElementById("recordFutureId");group.hidden=outside;select.disabled=outside;if(outside)select.value="";document.getElementById("recordSourceHint").textContent=outside?"只扣實際付款帳戶，不扣生活預算，也不沖銷活動。":"計入每月生活預算；如有活動規劃，儲存時可確認沖銷。";}
+function updateRecordBudgetSource(){const outside=document.getElementById("recordBudgetSource").value==="savings",group=document.getElementById("recordFutureGroup"),select=document.getElementById("recordFutureId");group.hidden=outside;select.disabled=outside;if(outside)select.value="";document.getElementById("recordSourceHint").textContent=outside?"只扣實際付款帳戶／增加信用卡負債，不扣每日、每週、每月生活費，也不沖銷活動。":"計入每月生活預算；如有活動規劃，儲存時可確認沖銷。";}
 function linkedFuture(r){if(isSavingsSpend(r))return undefined;return (data.futureExpenses||[]).find(x=>x.id===r.futureId&&String(x.date).slice(0,7)===String(r.date).slice(0,7));}
 function ordinarySpentOnDate(date){const k=typeof date==="string"?date:dateKey(date);return (data.records||[]).filter(r=>r.date===k&&!isSavingsSpend(r)&&!linkedFuture(r)).reduce((n,r)=>n+Number(r.amount||0),0)-returnedBudgetOn(k);}
 function v2FutureSpentForItem(item){return (data.records||[]).filter(r=>!isSavingsSpend(r)&&r.futureId===item.id&&String(r.date).slice(0,7)===String(item.date).slice(0,7)).reduce((n,r)=>n+Number(r.amount||0),0);}
@@ -1011,7 +1113,7 @@ function renderSavings(){
 ========================================================= */
 
 const PAGE_MAP={
- home:["homeNetOverview","pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
+ home:["homeNetOverview","lifeFundingOverview","pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
  budget:["pageSectionHero","pageSectionToday","budgetTrendCard","pageSectionWeekList"],
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
@@ -1156,7 +1258,12 @@ function saveRecord(){
     const original=editingRecordId?(data.records||[]).find(r=>r.id===editingRecordId):null;if(editingRecordId&&!original){alert("原紀錄已不存在");return;}
     const record={...(original||{}),id:original?.id||crypto.randomUUID(),date,name,amount,note,method:document.getElementById("recordMethod").value,futureId:document.getElementById("recordFutureId").value,futureDetailId:""};
     record.budgetSource=document.getElementById("recordBudgetSource").value==="savings"?"savings":"monthly";if(original&&Number(original.advanceAmount||0)>0&&(amount<Number(original.advanceAmount)||date!==original.date||record.method!==original.method||record.budgetSource!==(isSavingsSpend(original)?"savings":"monthly"))){alert("已有代墊設定，請先撤銷回沖及清除代墊，再修改原交易日期、付款方式、預算來源或降低至代墊金額以下");return;}
-    if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";}else if(original){if(record.futureId&&record.futureId===original.futureId&&date.slice(0,7)===original.date.slice(0,7)){record.futureDetailId=original.futureDetailId||"";}else if(record.futureId&&showBudgetMatch(record))return;}else if(showBudgetMatch(record))return;
+    if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";
+        if(LIFE_ACCOUNTS.includes(record.method)&&validActualDate(record.date)){
+         const entries=accountEntries().filter(r=>r.id!==record.id),t=fundTotals([...entries,{...record,type:record.method}]),life=lifeFunding(entries,(data.records||[]).filter(r=>r.id!==record.id));
+         if(t&&t[record.method]<Math.max(0,life.cash[record.method])&&!confirm("個人存款支出仍然不扣生活費預算，但此帳戶扣款後可能不足以保留已歸屬的生活費資金。確定儲存？"))return;
+        }
+    }else if(original){if(record.futureId&&record.futureId===original.futureId&&date.slice(0,7)===original.date.slice(0,7)){record.futureDetailId=original.futureDetailId||"";}else if(record.futureId&&showBudgetMatch(record))return;}else if(showBudgetMatch(record))return;
     commitBudgetRecord(record);
 }
 
@@ -1537,7 +1644,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.7.1";
+const APP_VERSION="4.8.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
