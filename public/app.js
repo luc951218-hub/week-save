@@ -86,30 +86,38 @@ function lifeFunding(entries=accountEntries(),records=data.records||[]){
  return calculateLifeFunding([...entries,...missing],initial,today,records);
 }
 function lifeSum(cash){return LIFE_ACCOUNTS.reduce((n,k)=>n+cash[k],0);}
+function lifeAllocationKnown(life){return life.initial.confirmed&&life.unknown===0;}
+function lifeAllocationNotes(life){
+ const notes=[];
+ if(!life.initial.confirmed)notes.push("尚未設定各帳戶的生活費起算金額。請點「設定分配」；未設定前仍可正常記帳。");
+ if(life.unknown)notes.push("另有 "+life.unknown+" 筆舊流水未分類或對帳調整，暫時無法確定資金放在哪個帳戶。可編輯舊流水來源，或重新設定較新的起算日。");
+ if(lifeAllocationKnown(life)){
+  for(const k of LIFE_ACCOUNTS)if(life.cash[k]<0)notes.push(movementAccountLabel(k)+"的已分配生活費少了 "+formatMoney(-life.cash[k])+"，請核對轉帳或起算分配。這不代表銀行透支。");
+ }
+ return notes;
+}
 function lifeWarnings(t,life){
  const notes=[];
- if(!t)notes.push("請先設定帳戶期初餘額，才能核對資金。");
- else{
+ if(t){
   for(const k of LIFE_ACCOUNTS){
-   if(k==="debit"&&data.accountOpening.debit===undefined){notes.push("中信餘額未設定。");continue;}
+   if(k==="debit"&&data.accountOpening.debit===undefined)continue;
    if(t[k]<0)notes.push(movementAccountLabel(k)+"帳面餘額不足 "+formatMoney(-t[k])+"。");
-   if(life.cash[k]<0)notes.push(movementAccountLabel(k)+"的本月生活費資金不足 "+formatMoney(-life.cash[k])+"，請核對來源或調整分配。");
-   else if(t[k]<life.cash[k])notes.push(movementAccountLabel(k)+"不足以保留已歸屬生活費 "+formatMoney(life.cash[k]-t[k])+"。");
+   else if(lifeAllocationKnown(life)&&life.cash[k]>t[k])notes.push(movementAccountLabel(k)+"帳面餘額比已分配生活費少 "+formatMoney(life.cash[k]-t[k])+"。");
   }
-  const short=Math.max(0,Math.max(0,t.credit)-t.bank-t.debit);if(short>0)notes.push("兩銀行不足以覆蓋帳本待繳卡費 "+formatMoney(short)+"。");
+  if(data.accountOpening.debit!==undefined){const short=Math.max(0,Math.max(0,t.credit)-t.bank-t.debit);if(short>0)notes.push("兩銀行不足以覆蓋帳本待繳卡費 "+formatMoney(short)+"。");}
  }
  const key=dateKey(new Date()).slice(0,7),reserve=data.monthBudgets?.[key]?.reserve??DEFAULT_RESERVE;if(settlementData(key).net<reserve)notes.push("本月生活費結餘已低於預備金 "+formatMoney(reserve)+"。");
- if(!life.initial.confirmed)notes.push("尚未確認月初分配，暫以本月預算全數放在主要銀行估算。");
- if(life.unknown)notes.push("有 "+life.unknown+" 筆來源未確認／對帳調整，分配僅供參考。");
  return notes;
 }
 function renderLifeFunding(){
- const life=lifeFunding(),t=fundTotals(),today=dateKey(new Date()),key=today.slice(0,7),s=settlementData(key),reserve=data.monthBudgets?.[key]?.reserve??DEFAULT_RESERVE;
- document.getElementById("lifeFundingMonth").textContent=key+" · "+(life.initial.confirmed?"依已確認起算分配":"暫估，尚未確認分配");
+ const life=lifeFunding(),t=fundTotals(),today=dateKey(new Date()),key=today.slice(0,7),s=settlementData(key),reserve=data.monthBudgets?.[key]?.reserve??DEFAULT_RESERVE,known=lifeAllocationKnown(life);
+ document.getElementById("lifeFundingMonth").textContent=key+" · "+(known?"已設定分配":"資金分配待確認");
  document.getElementById("lifeFundingBudget").textContent=formatMoney(s.net);
- for(const k of LIFE_ACCOUNTS){document.getElementById("lifeFunding-"+k).textContent=formatMoney(life.cash[k]);document.getElementById("lifeLabel-"+k).textContent=movementAccountLabel(k);}
- document.getElementById("lifeFundingTotal").textContent=formatMoney(lifeSum(life.cash));
+ for(const k of LIFE_ACCOUNTS){const el=document.getElementById("lifeFunding-"+k);el.textContent=!known||life.cash[k]<0?"待確認":formatMoney(life.cash[k]);el.classList.toggle("life-pending",!known||life.cash[k]<0);document.getElementById("lifeLabel-"+k).textContent=movementAccountLabel(k);}
+ const total=document.getElementById("lifeFundingTotal"),totalKnown=known&&LIFE_ACCOUNTS.every(k=>life.cash[k]>=0);total.textContent=totalKnown?formatMoney(lifeSum(life.cash)):"—";total.classList.toggle("life-pending",!totalKnown);
  document.getElementById("lifeFundingReserve").textContent=formatMoney(reserve);
+ const hints=lifeAllocationNotes(life);if(!t)hints.push("尚未設定帳戶期初餘額，無法核對銀行帳面資金。");else if(data.accountOpening.debit===undefined)hints.push("中信期初餘額尚未設定。");
+ const info=document.getElementById("lifeFundingInfo");info.textContent=hints.join(" ");info.hidden=!hints.length;
  const notes=lifeWarnings(t,life),el=document.getElementById("lifeFundingWarning");el.textContent=notes.join(" ");el.hidden=!notes.length;
 }
 function openLifeFunding(){
@@ -131,10 +139,10 @@ function movementProjection(type,from,to,amount,date,source){
 }
 function movementWarning(p,from,amount,source,type,date){
  const notes=[];
- if(!p.before||!p.after){notes.push("尚未設定帳戶餘額，無法核對。");return notes;}
+ if(!p.before||!p.after)return notes;
  if(data.accountOpening&&date<data.accountOpening.date)notes.push("交易早於帳戶起算日，不會反映於帳面餘額。");
- if(type!=="income"&&p.before[from]<amount)notes.push("轉出帳戶帳面餘額不足。");
- if(date>=p.prior.initial.date&&type!=="income"){
+ if(type!=="income"&&(from!=="debit"||data.accountOpening.debit!==undefined)&&p.before[from]<amount)notes.push("轉出帳戶帳面餘額不足。");
+ if(lifeAllocationKnown(p.prior)&&date>=p.prior.initial.date&&type!=="income"){
   if(source==="monthly"&&p.prior.cash[from]<amount)notes.push("所選帳戶的本月生活費資金不足。");
   if(source==="savings"&&p.after[from]<Math.max(0,p.life.cash[from]))notes.push("非本月生活費資金不足，可能動用已保留的生活費。");
  }
@@ -150,13 +158,13 @@ function renderMovementImpact(){
  group.hidden=type==="income";
  const message=type==="income"?movementAccountLabel(to)+" 增加；生活預算不變。":type==="payment"?movementAccountLabel(from)+" 減少、信用卡負債減少；生活預算不再扣一次。":movementAccountLabel(from)+" → "+movementAccountLabel(to)+"；總資產及生活預算不變。";
  document.getElementById("movementImpact").textContent=message;
- const preview=document.getElementById("movementPreview"),warning=document.getElementById("movementWarning");preview.replaceChildren();warning.hidden=true;
+ const preview=document.getElementById("movementPreview"),warning=document.getElementById("movementWarning"),info=document.getElementById("movementFundingInfo");preview.replaceChildren();warning.hidden=true;info.hidden=true;
  if(!validActualDate(date)||!Number.isFinite(amount)||amount<=0||(type==="transfer"&&from===to))return;
  const p=movementProjection(type,from,to,amount,date,source);
  const row=(label,value)=>{const r=document.createElement("div");r.className="account-period";const l=document.createElement("span"),v=document.createElement("strong");l.textContent=label;v.textContent=value;r.append(l,v);preview.append(r);};
- if(p.after)for(const k of LIFE_ACCOUNTS.filter(k=>type==="income"?k===to:type==="payment"?k===from:k===from||k===to)){row(movementAccountLabel(k)+" 帳面餘額",formatMoney(p.before[k])+" → "+formatMoney(p.after[k]));if(date>=p.prior.initial.date&&type!=="income"&&source)row("其中本月生活費資金（估算）",formatMoney(p.prior.cash[k])+" → "+formatMoney(p.life.cash[k]));}
+ if(p.after)for(const k of LIFE_ACCOUNTS.filter(k=>type==="income"?k===to:type==="payment"?k===from:k===from||k===to)){row(movementAccountLabel(k)+" 帳面餘額",formatMoney(p.before[k])+" → "+formatMoney(p.after[k]));if(date>=p.prior.initial.date&&type!=="income"&&source&&lifeAllocationKnown(p.prior))row("其中本月生活費資金", (p.prior.cash[k]<0?"待確認":formatMoney(p.prior.cash[k]))+" → "+(p.life.cash[k]<0?"待核對":formatMoney(p.life.cash[k])));}
  row("本月生活費預算結餘（不變）",formatMoney(settlementData(dateKey(new Date()).slice(0,7)).net));
- const notes=movementWarning(p,from,amount,source,type,date);if(type!=="income"&&!source)notes.unshift("請選擇資金來源後再確認。");
+ const notes=movementWarning(p,from,amount,source,type,date),hints=[];if(!p.before)hints.push("尚未設定帳戶餘額，無法預覽。");if(type!=="income"&&!source)hints.push("請選擇資金來源。");if(!lifeAllocationKnown(p.prior))hints.push("生活費分配尚待確認，本次仍可記錄資金來源；暫不顯示各帳戶生活費預覽。");info.textContent=hints.join(" ");info.hidden=!hints.length;
  warning.textContent=notes.join(" ");warning.hidden=!notes.length;
 }
 function openAccountMovement(kind="all"){editingMovementId=null;document.getElementById("movementTitle").textContent="新增帳戶流水";document.getElementById("movementBill").value="";
@@ -1261,7 +1269,7 @@ function saveRecord(){
     if(isSavingsSpend(record)){if(!["bank","debit","cash","credit"].includes(record.method)){alert("請選擇實際付款帳戶，才能正確扣除資金");return;}record.futureId="";record.futureDetailId="";
         if(LIFE_ACCOUNTS.includes(record.method)&&validActualDate(record.date)){
          const entries=accountEntries().filter(r=>r.id!==record.id),t=fundTotals([...entries,{...record,type:record.method}]),life=lifeFunding(entries,(data.records||[]).filter(r=>r.id!==record.id));
-         if(t&&t[record.method]<Math.max(0,life.cash[record.method])&&!confirm("個人存款支出仍然不扣生活費預算，但此帳戶扣款後可能不足以保留已歸屬的生活費資金。確定儲存？"))return;
+         if(t&&lifeAllocationKnown(life)&&t[record.method]<Math.max(0,life.cash[record.method])&&!confirm("個人存款支出仍然不扣生活費預算，但此帳戶扣款後可能不足以保留已歸屬的生活費資金。確定儲存？"))return;
         }
     }else if(original){if(record.futureId&&record.futureId===original.futureId&&date.slice(0,7)===original.date.slice(0,7)){record.futureDetailId=original.futureDetailId||"";}else if(record.futureId&&showBudgetMatch(record))return;}else if(showBudgetMatch(record))return;
     commitBudgetRecord(record);
@@ -1644,7 +1652,7 @@ if(location.hostname==="week-save.luc951218.workers.dev"){
 
 
 /* Version check and safe reload */
-const APP_VERSION="4.8.0";
+const APP_VERSION="4.8.1";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
