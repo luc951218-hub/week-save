@@ -1398,3 +1398,26 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 
 /* V4.8.2 — expose the exact entries counted by the allocation warning. */
 #lifeFundingIssues[hidden]{display:none!important}#lifeFundingIssues .account-issue-title{margin:14px 0 6px;font-size:13px} .life-issue-item{border-top:1px solid var(--border);padding:10px 0;min-width:0} .life-issue-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:13px}.life-issue-top strong:first-child{min-width:0;overflow-wrap:anywhere}.life-issue-top strong:last-child{flex-shrink:0;white-space:nowrap;font-variant-numeric:tabular-nums}.life-issue-meta,.life-issue-reason{margin:4px 0;color:var(--sub);font-size:12px;line-height:1.55;overflow-wrap:anywhere}.life-issue-action{margin-top:4px;text-align:left;min-height:34px}.life-issue-highlight{background:#edf3f8;outline:2px solid #7e9fbd;outline-offset:3px;scroll-margin-block:100px}
+
+/* V4.9.0: monthly disposable budget and ranked expense analysis */
+.monthly-budget-card{padding:0!important;overflow:hidden}
+.monthly-budget-top,.monthly-opening-hero{background:#153b63;color:#fff;padding:18px 16px;min-width:0}
+.monthly-opening-hero{border-radius:10px;margin:0 0 12px}
+.monthly-period,.monthly-budget-label{font-size:13px;line-height:1.5;color:#e4edf6}.monthly-budget-label{margin-top:10px}
+.monthly-amount{display:block;line-height:1.15;font-size:clamp(34px,9vw,44px);font-variant-numeric:tabular-nums;letter-spacing:-.04em;margin:5px 0 8px;overflow-wrap:anywhere}
+.monthly-budget-top p,.monthly-opening-hero p{font-size:12px;color:#d9e5f0;line-height:1.55;margin:0;overflow-wrap:anywhere}
+.monthly-budget-body{padding:4px 16px 12px}
+.monthly-value-row,.monthly-spent-header,.monthly-category-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}
+.monthly-value-row{font-size:12px;line-height:1.5;padding:9px 0;border-bottom:1px solid var(--border)}
+.monthly-value-row span,.monthly-category-top span{min-width:0;overflow-wrap:anywhere}
+.monthly-value-row strong,.monthly-category-top strong{white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+.monthly-status,.monthly-spending-note{font-size:12px;color:var(--sub);line-height:1.6;margin:10px 0 0;overflow-wrap:anywhere}
+.monthly-short{font-size:12px;line-height:1.6;color:#a23b40;background:#fff1f1;padding:10px;border-radius:8px;margin:10px 0}
+.monthly-spent-header{align-items:center;font-size:13px;padding:4px 0}.monthly-spent-header strong{font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.monthly-category{border-bottom:1px solid var(--border);padding:11px 0}.monthly-category summary{cursor:pointer;list-style:none}.monthly-category summary::-webkit-details-marker{display:none}
+.monthly-category-top{font-size:13px;line-height:1.5}.monthly-category-top span:before{content:"›";display:inline-block;color:#7d8c9d;margin-right:6px}.monthly-category[open] .monthly-category-top span:before{transform:rotate(90deg)}
+.monthly-category-track{height:6px;border-radius:4px;background:#e9edf2;margin-top:7px;overflow:hidden}.monthly-category-track span{height:100%;background:#2f6593;display:block;border-radius:4px}
+.monthly-category-items{padding:4px 0 0 14px}.monthly-category-items .monthly-value-row:last-child{border-bottom:0}
+.monthly-opening-box{max-width:440px}.monthly-opening-actions{display:flex;gap:10px;margin-top:16px}.monthly-opening-actions button{flex:1;min-width:0;white-space:normal;line-height:1.4}
+#monthlySpendingOverview{scroll-margin-top:90px}
+@media(max-width:360px){.monthly-budget-top,.monthly-opening-hero{padding:14px 12px}.monthly-budget-body{padding-inline:12px}.monthly-value-row,.monthly-category-top{gap:8px}}
