@@ -703,6 +703,85 @@ function renderHeader(){
     document.getElementById("monthTitle").textContent = `${currentMonth.getFullYear()} 年 ${currentMonth.getMonth()+1} 月`;
 }
 
+
+/* Monthly budget snapshot and spending breakdown; no ledger mutations. */
+function monthlyCategory(name){
+ const n=String(name||"其他").trim()||"其他";
+ if(["早餐","午餐","晚餐","宵夜","飲料","餐飲","點心","零食","咖啡"].includes(n))return "餐飲";
+ if(["交通","加油","停車","車資"].includes(n))return "交通";
+ return n;
+}
+function monthlySpendingGroups(records,charges){
+ const groups=new Map();
+ const add=(category,name,amount)=>{
+  if(!Number.isFinite(amount)||amount<=0)return;
+  if(!groups.has(category))groups.set(category,{category,amount:0,items:new Map()});
+  const group=groups.get(category);group.amount+=amount;group.items.set(name,(group.items.get(name)||0)+amount);
+ };
+ for(const r of records){if(!isSavingsSpend(r)){const name=String(r.name||"其他").trim()||"其他";add(monthlyCategory(name),name,netPersonalExpense(r));}}
+ for(const r of charges)add("固定支出／訂閱",String(r.name||"固定支出"),Number(r.amount)||0);
+ return [...groups.values()].sort((a,b)=>b.amount-a.amount||a.category.localeCompare(b.category,"zh-Hant")).map(g=>({category:g.category,amount:g.amount,items:[...g.items.entries()].sort((a,b)=>b[1]-a[1])}));
+}
+function monthlyOverviewValues(key){
+ const x=settlementData(key),records=(data.records||[]).filter(r=>String(r.date).slice(0,7)===key),charges=(data.subscriptionCharges||[]).filter(r=>r.month===key);
+ const original=currentMonth;
+ let reserve,manual,future,automatic;
+ try{
+  if(monthKey()!==key)currentMonth=parseDate(key+"-01");
+  reserve=budgetSettings().reserve;manual=manualSavings();future=getFutureReservedTotal();automatic=v2AutomaticSavings();
+ }finally{currentMonth=original;}
+ const retained=records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+Math.min(Math.max(0,Number(r.amount)||0),advanceReceipts(r.id).filter(m=>m.allocation!=="budget").reduce((q,m)=>q+Math.max(0,Number(m.amount)||0),0)),0);
+ const raw=x.net-reserve-manual-future-automatic-retained;
+ const groups=monthlySpendingGroups(records,charges),spent=x.regular+x.confirmed;
+ return {key,budget:x.budget,carry:x.carry||0,net:x.net,spent,outside:x.outside||0,pending:x.pending,reserve,manual,future,automatic,retained,available:Math.max(0,raw),short:Math.max(0,-raw),groups};
+}
+function monthlyDataStatus(){
+ if(location.hostname!=="week-save.luc951218.workers.dev")return {ready:true,note:"依本機帳本計算"};
+ if(cloudReady&&!cloudConflict)return {ready:true,note:cloudDirty?"依本機帳本計算・尚有變更待同步":"依目前帳本計算"};
+ const cached=!!localStorage.getItem("weeklyDiaryData");
+ return {ready:cached,note:cloudConflict?"雲端與本機資料有衝突，目前僅顯示本機帳本":cloudBusy?"正在同步雲端帳本"+(cached?"・暫顯示本機資料":""):(cached?"依本機帳本計算・尚未與雲端核對":"尚未取得帳本，請先同步")};
+}
+function paintMonthlySnapshot(prefix,v,status){
+ const set=(key,value)=>document.getElementById(prefix+key).textContent=value;
+ set("Month",v.key.replace("-"," 年 ")+" 月");
+ set("Amount",status.ready?formatMoney(v.available):"—");
+ set("Status",status.note);
+ const box=document.getElementById(prefix+"Rows");box.replaceChildren();
+ if(!status.ready)return;
+ const lines=[["生活費預算結餘（未扣下列預留）",v.net],["預備金",v.reserve],["尚未使用的活動／未來支出預留",v.future],["手動預計存款",v.manual],["已結束週的預計存款",v.automatic],["不再使用的代墊回沖",v.retained]];
+ for(const [name,amount] of lines){if(name!=="生活費預算結餘（未扣下列預留）"&&amount<=0)continue;const row=document.createElement("div");row.className="monthly-value-row";const label=document.createElement("span"),value=document.createElement("strong");label.textContent=name;value.textContent=formatMoney(amount);row.append(label,value);box.append(row);}
+ if(v.short>0){const p=document.createElement("p");p.className="monthly-short";p.textContent="已超過日常可用預算 "+formatMoney(v.short)+"；預留款項未計入可用金額。";box.append(p);}
+}
+function renderMonthlySpending(v,status){
+ const box=document.getElementById("monthlyCategoryRows"),opened=new Set([...box.querySelectorAll("details[open]")].map(x=>x.dataset.category));box.replaceChildren();
+ document.getElementById("monthlySpendingMonth").textContent=v.key.replace("-"," 年 ")+" 月";
+ document.getElementById("monthlySpendingTotal").textContent=status.ready?formatMoney(v.spent):"—";
+ document.getElementById("monthlySpendingOutside").textContent=status.ready?"另用個人存款 "+formatMoney(v.outside)+"（不扣生活費）":"";
+ document.getElementById("monthlySpendingPending").textContent=status.ready&&v.pending>0?"另有尚未扣款的固定支出預留 "+formatMoney(v.pending)+"，不列入已花金額。":"";
+ if(!status.ready||!v.groups.length){const empty=document.createElement("p");empty.className="fund-note";empty.textContent=status.ready?"這個月還沒有已記錄的生活費支出。":status.note;box.append(empty);return;}
+ for(const g of v.groups){
+  const details=document.createElement("details");details.className="monthly-category";details.dataset.category=g.category;details.open=opened.has(g.category);
+  const summary=document.createElement("summary"),line=document.createElement("div");line.className="monthly-category-top";
+  const label=document.createElement("span"),value=document.createElement("strong");label.textContent=g.category;const share=v.spent>0?100*g.amount/v.spent:0;value.textContent=formatMoney(g.amount)+" · "+share.toFixed(1)+"%";line.append(label,value);
+  const track=document.createElement("div"),bar=document.createElement("span");track.className="monthly-category-track";bar.style.width=Math.min(100,Math.max(0,share))+"%";track.append(bar);
+  summary.append(line,track);details.append(summary);
+  const items=document.createElement("div");items.className="monthly-category-items";for(const [name,amount] of g.items){const row=document.createElement("div");row.className="monthly-value-row";const label=document.createElement("span"),value=document.createElement("strong");label.textContent=name;value.textContent=formatMoney(amount);row.append(label,value);items.append(row);}details.append(items);box.append(details);
+ }
+}
+function renderMonthlyOverview(){
+ const status=monthlyDataStatus(),selected=monthlyOverviewValues(monthKey()),todayKey=dateKey(new Date()).slice(0,7),current=todayKey===selected.key?selected:monthlyOverviewValues(todayKey);
+ paintMonthlySnapshot("monthlyHome",selected,status);paintMonthlySnapshot("monthlyOpening",current,status);renderMonthlySpending(selected,status);
+}
+function showMonthlyOpening(){
+ if(document.hidden||document.querySelector(".modal.show"))return;
+ renderMonthlyOverview();document.getElementById("monthlyOpeningModal").classList.add("show");
+}
+function openMonthlySpending(){
+ closeModal("monthlyOpeningModal");
+ const now=new Date();currentMonth=new Date(now.getFullYear(),now.getMonth(),1);render();activateTab("home",false);
+ document.getElementById("monthlySpendingOverview").scrollIntoView({block:"start",behavior:"smooth"});
+}
+
 function renderSummary(){
     const now = getCurrentFocusDate();
     const week = getWeekByDate(now);
@@ -730,7 +809,7 @@ function renderSummary(){
 }
 
 function renderBudgetCenter(){
- const x=budgetSettings(),today=getCurrentFocusDate(),allow=freeDailyAllowanceWithFuture(today),spentToday=ordinarySpentOnDate(today),spent=budgetExpenseTotal(getRecordsForMonth()),fixed=getTotalFixedExpenses(),future=getFutureReservedTotal(),manual=manualSavings(),saved=v2AutomaticSavings(),available=x.budget-fixed-x.reserve-manual-future-spent-saved;
+ const x=budgetSettings(),today=getCurrentFocusDate(),allow=freeDailyAllowanceWithFuture(today),spentToday=ordinarySpentOnDate(today),spent=budgetExpenseTotal(getRecordsForMonth()),fixed=getTotalFixedExpenses(),future=getFutureReservedTotal(),manual=manualSavings(),saved=v2AutomaticSavings(),monthly=monthlyOverviewValues(monthKey()),available=monthly.available-monthly.short;
  const values={v2StatBudget:x.budget,v2StatFixed:fixed,v2StatDaily:v2BaseDailyBudget(),v2StatSpent:spent,v2StatOverage:Math.max(0,-available),v2StatSavings:saved+manual};
  for(const [id,value] of Object.entries(values))document.getElementById(id).textContent=formatMoney(value);
  document.getElementById("v2ReallocationBox").textContent="本週剩餘 "+formatMoney(Math.max(0,v2WeekData(getWeekByDate(today)).remaining))+"｜當日剩餘 "+formatMoney(Math.max(0,allow-spentToday))+"｜本月尚可分配 "+formatMoney(Math.max(0,available));
@@ -1152,7 +1231,7 @@ function renderSavings(){
 ========================================================= */
 
 const PAGE_MAP={
- home:["homeNetOverview","lifeFundingOverview","pageSectionSummary","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
+ home:["monthlyBudgetOverview","monthlySpendingOverview","pageSectionSummary","homeNetOverview","lifeFundingOverview","homeDailyReview","homeWeek","homeUpcoming","homeShortcuts"],
  budget:["pageSectionHero","pageSectionToday","budgetTrendCard","pageSectionWeekList"],
  calendar:["pageSectionCalendar"],
  budgetSetup:["pageSectionBudgetPanel"],
@@ -1637,6 +1716,7 @@ function render(){
     renderSettlement();
     renderBudgetSettings();
     renderSummary();
+    renderMonthlyOverview();
     renderBudgetCenter();
     renderHeroAndToday();
     renderWeeks();
@@ -1676,14 +1756,16 @@ cloudPanel.style.cssText="margin:0 0 16px;padding:12px;background:#fff;border-ra
 cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status">連線中…</span><button class="small-btn" type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" type="button" onclick="logoutCloud()">登出</button>';
 document.querySelector(".release-panel").after(cloudPanel);cloudPanel.hidden=currentTab!=="settings";
 if(location.hostname==="week-save.luc951218.workers.dev"){
-    refreshCloud();
+    refreshCloud().finally(renderMonthlyOverview);
     window.addEventListener("online",()=>refreshCloud());
     setInterval(()=>{if(!document.querySelector(".modal.show")&&!document.hidden&&!cloudConflict)refreshCloud();},45000);
 }else{cloudPanel.remove();}
-
+showMonthlyOpening();
+let monthlyHiddenAt=0;
+document.addEventListener("visibilitychange",()=>{if(document.hidden){monthlyHiddenAt=Date.now();return;}if(monthlyHiddenAt&&Date.now()-monthlyHiddenAt>=300000){showMonthlyOpening();}monthlyHiddenAt=0;});
 
 /* Version check and safe reload */
-const APP_VERSION="4.8.2";
+const APP_VERSION="4.9.0";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
