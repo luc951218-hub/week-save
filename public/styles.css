@@ -1427,3 +1427,14 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 
 /* V4.9.2: completed-week reclaim summary */
 .weekly-reclaim{margin-top:12px;padding-top:10px;border-top:1px solid #dce3ea;min-width:0}.weekly-reclaim .monthly-value-row{gap:12px;align-items:center}.weekly-reclaim .monthly-value-row span{min-width:0;overflow-wrap:anywhere}.weekly-reclaim .monthly-value-row strong{white-space:nowrap}.week-item .reserve-state{margin-top:8px;white-space:normal;overflow-wrap:anywhere}
+
+/* V4.9.3: concise display and expired-session recovery */
+#cloudSyncPanel.auth-expired{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#cloudSyncPanel button[hidden],#pageSubtitle[hidden]{display:none!important}
+#cloudLoginBtn{margin:0;min-width:0;white-space:normal;line-height:1.4;background:var(--primary,#245784);color:white}
+#cloudSyncPanel.auth-expired #cloudSyncStatus{color:var(--primary,#245784);font-weight:600}
+.compact-details{margin:9px 0 0;padding:8px 0;min-width:0;border-top:1px solid var(--border);font-size:13px;color:var(--sub)}
+.compact-details>summary{cursor:pointer;color:var(--primary);font-weight:600;line-height:1.45}
+.compact-note{font-size:12px;color:var(--sub);line-height:1.5;margin:8px 0 0}
+.monthly-status:empty,.fund-note:empty{display:none!important}
+.weekly-reclaim{margin-top:6px;padding-top:4px}.reserve-panel{padding:10px 0}.monthly-budget-label{margin-top:6px}
