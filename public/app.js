@@ -365,7 +365,7 @@ function renderSettlement(){
  const row=(parent,label,value)=>{const div=document.createElement("div");div.className="settlement-row";const a=document.createElement("span"),b=document.createElement("strong");a.textContent=label;b.textContent=value;div.append(a,b);parent.append(div);};
  box.replaceChildren();document.getElementById("settlementMonth").textContent=key+" · 依消費月份計算";
  for(const [label,n] of [["每月生活費預算",x.budget],...(x.carry?[["上月回沖轉入",x.carry]]:[]),...(x.refunds?[["原消費月份已回沖（已反映淨支出）",x.refunds]]:[]),["預算內支出（含活動）",-x.regular],["已確認固定支出",-x.confirmed],["尚未確認固定支出預留",-x.pending],["另用個人存款（不扣結餘）",-(x.outside||0)],["實際總消費",x.regular+(x.outside||0)+x.confirmed],["其中已記錄信用卡消費",x.credit]])row(box,label,formatMoney(n));
- const reserve=monthlyOverviewValues(key);row(box,"未動用預備金（結餘內含）",formatMoney(reserve.reserveUse.remaining));
+ const reserve=monthlyOverviewValues(key);row(box,"未動用預備金（結餘內含）",formatMoney(reserve.reserveUse.remaining));row(box,"週結餘抵扣（已反映在結餘）",formatMoney(reserve.weeklyUse.used));
  document.getElementById("settlementNet").textContent=formatMoney(x.net);
  document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
  document.getElementById("settlementNote").textContent="結餘已扣除本月刷卡消費，勿再扣卡費；不等於銀行餘額。個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
@@ -433,7 +433,10 @@ function saveBudgetSettings(){
  if(!b.value.trim()||!r.value.trim()){alert("請填寫預算及預備金");return;}
  const budget=Number(b.value),reserve=Number(r.value);
  if(!Number.isSafeInteger(budget)||!Number.isSafeInteger(reserve)||budget<0||reserve<0||reserve>budget){alert("請輸入有效的整數金額，預備金不可超過月預算");return;}
- data.monthBudgets={...(data.monthBudgets||{}),[monthKey()]:{budget,reserve}};saveData();render();alert("本月預算已重新計算");
+ const before=monthlyOverviewValues(monthKey()),original=data.monthBudgets;
+ data.monthBudgets={...(data.monthBudgets||{}),[monthKey()]:{budget,reserve}};
+ if(!confirmBudgetRecalculation(before,"調整預算")){data.monthBudgets=original;return;}
+ saveData();render();alert("本月預算已重新計算");
 }
 function renderBudgetSettings(){
  const b=document.getElementById("monthlyBudgetInput"),r=document.getElementById("reserveInput");
@@ -684,7 +687,7 @@ function freeDailyAllowanceWithFuture(date){
  const weight=d=>p.daily[p.keys.indexOf(dateKey(d))]||0,den=remainingDays.reduce((n,d)=>n+weight(d),0);
  return den>0?Math.max(0,info.budget-before)*weight(date)/den:0;
 }
-function v2AutomaticSavings(){return budgetPlan().savings;}
+function v2AutomaticSavings(){return monthlyOverviewValues(monthKey()).automatic;}
 function budgetPlan(){
  const p=futureSchedule(),weeks=getWeeks(),today=dateKey(new Date());let pool=p.daily.reduce((a,b)=>a+b,0),weightLeft=pool,savings=0;const list=[];
  for(const w of weeks){
@@ -733,15 +736,35 @@ function calculateReserveUse(reserve,raw,entries){
 function reserveEntries(records,charges){
  return [...records.filter(r=>!isSavingsSpend(r)).map(r=>({id:r.id,name:r.name||"日常支出",date:r.date,amount:netPersonalExpense(r),kind:"record"})),...charges.map(r=>({id:r.id,name:r.name||"固定支出",date:r.date||r.month+"-01",amount:Math.max(0,Number(r.amount)||0),kind:"fixed"}))];
 }
+// Reclaim only untransferred, completed-week savings within the selected month.
+function reclaimWeeklySavings(weeks,shortage){
+ let left=Math.max(0,shortage),used=0,total=0;const rows=[];
+ for(const w of weeks.filter(w=>w.closed).slice().sort((a,b)=>a.index-b.index)){
+  const original=Math.max(0,w.saved||0),amount=Math.min(original,left);
+  total+=original;used+=amount;left=Math.max(0,left-amount);
+  if(original>0.005)rows.push({index:w.index,start:w.start,end:w.end,original,used:amount,remaining:Math.max(0,original-amount)});
+ }
+ return {total,used,remaining:Math.max(0,total-used),uncovered:left,rows};
+}
 function reserveChangeMessage(before,after,name){
- const increment=after.reserveUse.used-before.reserveUse.used,extra=after.reserveUse.extra-before.reserveUse.extra;
- if(increment<=0.005&&extra<=0.005)return "";
+ const increment=after.reserveUse.used-before.reserveUse.used,extra=after.reserveUse.extra-before.reserveUse.extra,weekly=after.weeklyUse.used-before.weeklyUse.used;
+ const changed=after.weeklyUse.rows.map(w=>({...w,delta:w.used-(before.weeklyUse.rows.find(b=>b.index===w.index)?.used||0)})).filter(w=>w.delta>0.005);
+ if(increment<=0.005&&extra<=0.005&&weekly<=0.005&&!changed.length)return "";
  const lines=[name+"將增加本月資金需求。"];
  if(increment>0.005)lines.push("需要額外動用／占用預備金 "+formatMoney(increment));
  lines.push("動用後預備金剩餘 "+formatMoney(after.reserveUse.remaining));
- if(extra>0.005)lines.push("另超過預備金 "+formatMoney(extra)+"（本月預算不足）");
+ if(weekly>0.005||changed.length){
+  lines.push("預備金不足，將改用本月已結算週結餘。");
+  for(const w of changed)lines.push("第 "+w.index+" 週 "+formatDate(w.start)+"–"+formatDate(w.end)+"：再抵扣 "+formatMoney(w.delta)+"，剩 "+formatMoney(w.remaining));
+  lines.push("本月已結算週的預計存款剩 "+formatMoney(after.weeklyUse.remaining)+"（非實際轉帳）");
+ }
+ if(extra>0.005)lines.push("抵扣後仍新增超支 "+formatMoney(extra)+"（生活費預算不足）");
  lines.push("依目前預算及預留計算，確定繼續？");
  return lines.join("\n");
+}
+function confirmBudgetRecalculation(before,name){
+ const message=reserveChangeMessage(before,monthlyOverviewValues(before.key),name);
+ return !message||confirm(message);
 }
 function confirmReserveForRecord(record){
  if(isSavingsSpend(record))return true;
@@ -752,7 +775,7 @@ function confirmReserveForRecord(record){
  return !message||confirm(message);
 }
 function renderReserveSnapshot(prefix,v,status){
- const box=document.getElementById(prefix+"Reserve"),historyOpen=!!box.querySelector("details[open]");box.replaceChildren();
+ const box=document.getElementById(prefix+"Reserve"),historyOpen=!!box.querySelector(".reserve-history:not(.weekly-history)[open]"),weeklyOpen=!!box.querySelector(".weekly-history[open]");box.replaceChildren();
  if(!status.ready)return;
  const r=v.reserveUse;
  const heading=document.createElement("div");heading.className="reserve-title";
@@ -761,7 +784,13 @@ function renderReserveSnapshot(prefix,v,status){
  const sub=document.createElement("p");sub.className="reserve-sub";sub.textContent="原設定 "+formatMoney(v.reserve)+"｜已使用／占用 "+formatMoney(r.used);box.append(sub);
  if(r.planned>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="其中 "+formatMoney(r.planned)+" 為目前預留、存款等規劃占用，未必已實際支出。";box.append(p);}
  if(r.spent>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="依目前預算回推，生活費記帳動用 "+formatMoney(r.spent)+"。";box.append(p);}
- const state=document.createElement("p");state.className=r.extra>0?"reserve-state reserve-state-danger":r.used>0?"reserve-state reserve-state-warning":"reserve-state";state.textContent=r.extra>0?"預備金已用盡，規劃及支出另超過總預算 "+formatMoney(r.extra)+"。":r.used>0?"已開始動用或占用預備金。":v.reserve>0?"尚未動用預備金。":"本月未設定預備金。";box.append(state);
+ const state=document.createElement("p");state.className=r.extra>0?"reserve-state reserve-state-danger":r.used>0?"reserve-state reserve-state-warning":"reserve-state";state.textContent=r.extra>0?"預備金及週結餘抵扣後，仍不足 "+formatMoney(r.extra)+"。":v.weeklyUse.used>0?"預備金不足，已從結算週結餘抵扣。":r.used>0?"已開始動用或占用預備金。":v.reserve>0?"尚未動用預備金。":"本月未設定預備金。";box.append(state);
+ const w=v.weeklyUse,weekly=document.createElement("div");weekly.className="weekly-reclaim";
+ const line=(label,value)=>{const row=document.createElement("div");row.className="monthly-value-row";const l=document.createElement("span"),n=document.createElement("strong");l.textContent=label;n.textContent=formatMoney(value);row.append(l,n);weekly.append(row);};
+ line("已結算週原結餘",w.total);line("預備金不足時已抵扣",w.used);line("剩餘週結餘／預計存款",w.remaining);
+ if(w.used>0.005){const details=document.createElement("details");details.className="reserve-history weekly-history";details.open=weeklyOpen;const summary=document.createElement("summary");summary.textContent="查看各週抵扣明細";details.append(summary);
+ for(const item of w.rows.filter(x=>x.used>0.005)){const row=document.createElement("div");row.className="reserve-history-row";const l=document.createElement("div"),name=document.createElement("strong"),note=document.createElement("small"),amount=document.createElement("strong");name.textContent="第 "+item.index+" 週 · "+formatDate(item.start)+"–"+formatDate(item.end);note.textContent="原結餘 "+formatMoney(item.original)+" · 剩餘 "+formatMoney(item.remaining);amount.textContent="−"+formatMoney(item.used);l.append(name,note);row.append(l,amount);details.append(row);}weekly.append(details);}
+ const weeklyNote=document.createElement("p");weeklyNote.className="reserve-sub";weeklyNote.textContent="只抵扣本月已結束週的預計存款，由最早一週開始；依目前支出及規劃試算，不會轉帳或扣除個人存款。";weekly.append(weeklyNote);box.append(weekly);
  if(v.reserveSaved>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="月份已結束，未動用 "+formatMoney(v.reserveSaved)+" 已列入預計存款（非實際轉帳）。";box.append(p);}
  if(r.history.length){const details=document.createElement("details");details.className="reserve-history";details.open=historyOpen;
  const summary=document.createElement("summary");summary.textContent="查看造成動用的記帳（"+r.history.length+" 筆）";details.append(summary);
@@ -772,15 +801,17 @@ function renderReserveSnapshot(prefix,v,status){
 function monthlyOverviewValues(key){
  const x=settlementData(key),records=(data.records||[]).filter(r=>String(r.date).slice(0,7)===key),charges=(data.subscriptionCharges||[]).filter(r=>r.month===key);
  const original=currentMonth;
- let reserve,manual,future,automatic;
+ let reserve,manual,future,weekPlan;
  try{
   if(monthKey()!==key)currentMonth=parseDate(key+"-01");
-  reserve=budgetSettings().reserve;manual=manualSavings();future=getFutureReservedTotal();automatic=v2AutomaticSavings();
+  reserve=budgetSettings().reserve;manual=manualSavings();future=getFutureReservedTotal();weekPlan=budgetPlan();
  }finally{currentMonth=original;}
  const retained=records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+Math.min(Math.max(0,Number(r.amount)||0),advanceReceipts(r.id).filter(m=>m.allocation!=="budget").reduce((q,m)=>q+Math.max(0,Number(m.amount)||0),0)),0);
- const raw=x.net-reserve-manual-future-automatic-retained;
+ const rawBefore=x.net-reserve-manual-future-weekPlan.savings-retained;
+ const weeklyUse=reclaimWeeklySavings(weekPlan.list,Math.max(0,-rawBefore-reserve));
+ const automatic=weeklyUse.remaining,raw=rawBefore+weeklyUse.used;
  const groups=monthlySpendingGroups(records,charges),spent=x.regular+x.confirmed,reserveUse=calculateReserveUse(reserve,raw,reserveEntries(records,charges)),reserveSaved=key<dateKey(new Date()).slice(0,7)?reserveUse.remaining:0;
- return {key,budget:x.budget,carry:x.carry||0,net:x.net,spent,outside:x.outside||0,pending:x.pending,reserve,manual,future,automatic,retained,available:Math.max(0,raw),short:Math.max(0,-raw),groups,reserveUse,reserveSaved};
+ return {key,budget:x.budget,carry:x.carry||0,net:x.net,spent,outside:x.outside||0,pending:x.pending,reserve,manual,future,automatic,retained,available:Math.max(0,raw),short:Math.max(0,-raw),groups,reserveUse,reserveSaved,weeklyUse};
 }
 function monthlyDataStatus(){
  if(location.hostname!=="week-save.luc951218.workers.dev")return {ready:true,note:"依本機帳本計算"};
@@ -796,9 +827,9 @@ function paintMonthlySnapshot(prefix,v,status){
  const box=document.getElementById(prefix+"Rows");box.replaceChildren();
  renderReserveSnapshot(prefix,v,status);
  if(!status.ready)return;
- const lines=[["生活費預算結餘（未扣下列預留）",v.net],["原設定預備金",v.reserve],["尚未使用的活動／未來支出預留",v.future],["手動預計存款",v.manual],["已結束週的預計存款",v.automatic],["不再使用的代墊回沖",v.retained]];
+ const lines=[["生活費預算結餘（未扣下列預留）",v.net],["原設定預備金",v.reserve],["尚未使用的活動／未來支出預留",v.future],["手動預計存款",v.manual],["已結束週的預計存款（抵扣後）",v.automatic],["不再使用的代墊回沖",v.retained]];
  for(const [name,amount] of lines){if(name!=="生活費預算結餘（未扣下列預留）"&&amount<=0)continue;const row=document.createElement("div");row.className="monthly-value-row";const label=document.createElement("span"),value=document.createElement("strong");label.textContent=name;value.textContent=formatMoney(amount);row.append(label,value);box.append(row);}
- if(v.reserveUse.extra>0){const p=document.createElement("p");p.className="monthly-short";p.textContent="已超過預備金後的總預算 "+formatMoney(v.reserveUse.extra)+"。";box.append(p);}
+ if(v.reserveUse.extra>0){const p=document.createElement("p");p.className="monthly-short";p.textContent="預備金與週結餘抵扣後仍不足 "+formatMoney(v.reserveUse.extra)+"。";box.append(p);}
 }
 function renderMonthlySpending(v,status){
  const box=document.getElementById("monthlyCategoryRows"),opened=new Set([...box.querySelectorAll("details[open]")].map(x=>x.dataset.category));box.replaceChildren();
@@ -861,7 +892,7 @@ function renderBudgetCenter(){
  const values={v2StatBudget:x.budget,v2StatFixed:fixed,v2StatDaily:v2BaseDailyBudget(),v2StatSpent:spent,v2StatOverage:monthly.reserveUse.extra,v2StatSavings:saved+manual+monthly.reserveSaved};
  for(const [id,value] of Object.entries(values))document.getElementById(id).textContent=formatMoney(value);
  document.getElementById("v2ReallocationBox").textContent="本週剩餘 "+formatMoney(Math.max(0,v2WeekData(getWeekByDate(today)).remaining))+"｜當日剩餘 "+formatMoney(Math.max(0,allow-spentToday))+"｜本月尚可分配 "+formatMoney(Math.max(0,available));
- document.getElementById("v2BudgetNoteBox").textContent="預備金剩餘 "+formatMoney(monthly.reserveUse.remaining)+"／"+formatMoney(x.reserve)+"｜未來支出預留 "+formatMoney(future)+"｜手動存款 "+formatMoney(manual)+"。每週結束後餘額列為預計存款；超支由後續週預算吸收。";
+ document.getElementById("v2BudgetNoteBox").textContent="預備金剩餘 "+formatMoney(monthly.reserveUse.remaining)+"／"+formatMoney(x.reserve)+"｜未來支出預留 "+formatMoney(future)+"｜手動存款 "+formatMoney(manual)+"｜已抵扣週結餘 "+formatMoney(monthly.weeklyUse.used)+"。超支先由後續週預算吸收，再動用預備金及本月已結算週結餘。";
  renderBudgetSettings();
 }
 
@@ -924,9 +955,11 @@ function renderWeeks(){
     container.innerHTML = "";
     const weeks = getWeeks();
     const today = getCurrentFocusDate();
+    const weeklyUse=monthlyOverviewValues(monthKey()).weeklyUse;
 
     weeks.forEach(week => {
         const info = v2WeekData(week);
+        const reclaimed=weeklyUse.rows.find(w=>w.index===week.index);
         const isCurrent = isCurrentViewingMonth() && dateKey(today) >= dateKey(week.start) && dateKey(today) <= dateKey(week.end);
         const percent = info.budget > 0 ? Math.min(100, (info.spent / info.budget) * 100) : 0;
         const over = Math.max(0, info.spent - info.budget);
@@ -956,10 +989,11 @@ function renderWeeks(){
             <div class="v2-week-detail">
                 <span>每日可用約 ${formatMoney(info.dailyAfterReallocation)}</span>
                 <span class="${over>0 ? 'bad' : 'good'}">
-                    ${over>0 ? `超支 ${formatMoney(over)}` : info.closed ? `已結算 ${formatMoney(info.saved)}` : `本週剩餘 ${formatMoney(Math.max(0,info.remaining))}`}
+                    ${over>0 ? `超支 ${formatMoney(over)}` : info.closed ? `已結算 ${formatMoney(reclaimed?.remaining??info.saved)}` : `本週剩餘 ${formatMoney(Math.max(0,info.remaining))}`}
                 </span>
             </div>
         `;
+        if(reclaimed?.used>0.005){const note=document.createElement("p");note.className="reserve-state reserve-state-warning";note.textContent="原結餘 "+formatMoney(reclaimed.original)+"｜已抵扣 "+formatMoney(reclaimed.used)+"｜剩 "+formatMoney(reclaimed.remaining);div.append(note);}
         container.appendChild(div);
     });
 }
@@ -1247,13 +1281,13 @@ function renderSavings(){
     const container = document.getElementById("savingsList");
     container.innerHTML = "";
 
-    const automatic = v2AutomaticSavings();
+    const snapshot=monthlyOverviewValues(monthKey()),automatic=snapshot.automatic;
     const autoDiv = document.createElement("div");
     autoDiv.className = "saving-item";
     autoDiv.innerHTML = `
         <div>
             <div class="saving-name">本月已結算週結餘</div>
-            <div style="font-size:11px;color:#6e6e73">已結束的週結餘（預計存款）</div>
+            <div style="font-size:11px;color:#6e6e73">已結束的週結餘（預計存款）${snapshot.weeklyUse.used>0.005?" · 已抵扣 "+formatMoney(snapshot.weeklyUse.used):""}</div>
         </div>
         <div class="saving-amount">${formatMoney(automatic)}</div>
     `;
@@ -1478,6 +1512,7 @@ function saveFixed(){
     const start=document.getElementById("fixedStart").value||monthKey(),method=document.getElementById("fixedMethod").value;
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(start)||!Number.isFinite(amount)||!Number.isInteger(payDay)||payDay<1||payDay>31){alert("請確認金額、扣款日及生效月份");return;}
     const fields={name,amount,payDay,method,startMonth:start};
+    const before=monthlyOverviewValues(dateKey(new Date()).slice(0,7)),originalFixed=data.fixedExpenses.map(x=>({...x}));
     if(editingFixedId){
       const original=data.fixedExpenses.find(x=>x.id===editingFixedId);if(!original){alert("原項目不存在");return;}
       if((original.startMonth&&start<original.startMonth)||(original.endMonth&&start>=original.endMonth)){alert("生效月份須在原訂閱有效期間內");return;}
@@ -1488,6 +1523,7 @@ function saveFixed(){
       if(original.startMonth===start){Object.assign(original,fields);}
       else{const end=original.endMonth;original.endMonth=start;data.fixedExpenses.push({...fields,id:crypto.randomUUID(),...(end?{endMonth:end}:{})});}
     }else data.fixedExpenses.push({...fields,id:crypto.randomUUID()});
+    if(!confirmBudgetRecalculation(before,"調整固定支出")){data.fixedExpenses=originalFixed;return;}
     editingFixedId=null;
 
     saveData();
@@ -1573,6 +1609,7 @@ function saveFuture(){
         return;
     }
 
+    const before=monthlyOverviewValues(date.slice(0,7)),originalFuture=data.futureExpenses.map(x=>({...x}));
     if(editingFutureId){
         const item = data.futureExpenses.find(x => x.id === editingFutureId);
         if(item){
@@ -1591,6 +1628,7 @@ function saveFuture(){
             details
         });
     }
+    if(!confirmBudgetRecalculation(before,"調整未來支出")){data.futureExpenses=originalFuture;return;}
 
     saveData();
     closeModal("futureModal");
@@ -1658,7 +1696,9 @@ function saveSaving(){
         alert("請完整填寫存款名稱與金額");
         return;
     }
-    data.savings.push({ id: Date.now().toString(), month: monthKey(), name, amount });
+    const before=monthlyOverviewValues(monthKey()),originalSavings=data.savings;
+    data.savings=[...originalSavings,{ id: Date.now().toString(), month: monthKey(), name, amount }];
+    if(!confirmBudgetRecalculation(before,"新增手動預計存款")){data.savings=originalSavings;return;}
     saveData();
     closeModal("savingModal");
     render();
@@ -1814,7 +1854,7 @@ let monthlyHiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){monthlyHiddenAt=Date.now();return;}if(monthlyHiddenAt&&Date.now()-monthlyHiddenAt>=300000){showMonthlyOpening();}monthlyHiddenAt=0;});
 
 /* Version check and safe reload */
-const APP_VERSION="4.9.1";
+const APP_VERSION="4.9.2";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
