@@ -81,6 +81,8 @@ export default {async fetch(req,env){
       return json({revision:rev+1});
     }
     if(p==="/api"||p.startsWith("/api/"))return json({error:"Not available"},404);
+    // Only release metadata is public; diary APIs and app assets still require a session.
+    if(p==="/version.json"){if(!["GET","HEAD"].includes(req.method))return new Response(null,{status:405,headers});const result=await env.ASSETS.fetch(req);const h=new Headers(result.headers);h.set("Cache-Control","no-store");h.set("X-Content-Type-Options","nosniff");return new Response(result.body,{status:result.status,headers:h});}
     if(!await session(req,env))return loginPage();
     const result=await env.ASSETS.fetch(req);const h=new Headers(result.headers);h.set("Cache-Control","no-store");return new Response(result.body,{status:result.status,headers:h});
   }catch{return json({error:"Service unavailable"},503);}
