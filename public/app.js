@@ -11,7 +11,7 @@ function cardDue(date){const [y,m,d]=date.split("-").map(Number),o=data.accountO
 function validActualDate(date){return /^\d{4}-\d{2}-\d{2}$/.test(date)&&dateKey(parseDate(date))===date&&date<=dateKey(new Date());}
 function accountEntries(){return [...(data.records||[]).filter(r=>["bank","cash","credit","debit"].includes(r.method)).map(r=>({...r,type:r.method})),...(data.subscriptionCharges||[]).map(r=>({...r,type:r.method})),...(data.accountMovements||[])];}
 
-const FEATURE_HELP={"pageSectionFunds":["資金總覽","這裡是你所有錢與卡費的總覽。淨資金＝彰銀＋中信銀行＋現金－尚未繳的信用卡費。","例如銀行有 10,000 元，欠卡費 3,000 元，淨資金就是 7,000 元。卡費準備金只是帳本內的預留，不是真的把錢轉走。"],"pageSectionBudgetPanel":["預算重算","每月先設定生活費及預備金，再扣固定訂閱、手動存款與未來支出預留，剩下的錢按天數分配。","例如 15,000 元先保留 1,000 元預備金與 500 元訂閱，才分配生活費。改金額後按儲存並重算。"],"pageSectionToday":["今天的預算","顯示今天建議還能花多少。依本週剩餘預算和天數計算，不代表銀行餘額。","今天買午餐，就從記帳選日常支出，輸入金額及付款方式。"],"pageSectionWeekList":["每週預算","每週日開始、週六結束；跨月只算當月天數。週結束後，剩餘金額列為預計存款。","本週超支會壓縮後續週預算，不會再多給一筆生活費。"],"pageSectionCalendar":["當月日曆","藍色金額為建議每日預算，紅色為一般支出；其他標記顯示訂閱或未來支出。","訂閱標記是預計續訂日，不等於信用卡繳款日。"],"pageSectionFixed":["固定支出／訂閱","每月固定會花的錢，例如音樂、雲端及會員訂閱。每月1日就從生活預算預留，不等實際扣款。","看到銀行或信用卡扣款後，按確認扣款，避免再記一筆一般支出。停用會從選取月份的次月停止預留。"],"pageSectionFuture":["未來支出","先規劃還沒發生的花費，例如旅行。系統會預留預計金額，降低可花的生活費。","實際花錢仍須記帳。記帳時選擇對應規劃，完成後可釋回未使用預留。"],"pageSectionSavings":["預計存款","已結束週的剩餘加上手動規劃存款。只是預算上的結餘或用途，不會自動轉入銀行。","真正的月結餘請看每月結算；不要把這裡再加到銀行餘額。"],"pageSectionRecords":["最近記帳","查看所選月份的日常支出，按叉號可刪除誤記。","提款、跨行轉帳和繳卡費不在這裡，請到帳戶流水查看。"],"pageSectionAccounts":["我的帳戶","第一次使用先設定期初餘額，就是開始記帳時原本有多少存款、現金和未繳卡費。這不是要再存入一筆錢。","日期是當日交易之前的餘額；如果填的是今天目前餘額，今天已反映在餘額中的交易不可再納入。點各帳戶可修正原期初金額。中信簽帳卡直接扣中信銀行，信用卡則增加待繳卡費。"],"pageSectionSettlement":["每月結算","從當月生活費預算扣掉一般支出、已確認訂閱及尚未確認的固定預留，算出預估結餘。","次月繳卡費不是新消費。月底核對帳目與固定支出後再確認；歷月結餘不等於銀行存款。"],"pageSectionSettings":["備份與設定","可下載 JSON 備份，還原時會取代目前帳本。自訂支出項目可在此管理。","移除支出項目不會刪除歷史記帳。還原前請先備份現有資料。"],"recordModal":["日常支出","選擇支出項目、金額、日期與付款方式。自訂項目可以新增後重複使用。","現金扣現金錢包；簽帳卡扣銀行；信用卡增加負債。選擇個人存款時只影響實際資金，不扣生活預算。"],"fixedModal":["新增訂閱","輸入名稱、每月金額、續訂日、付款方式與生效月份。","續訂日是商家刷卡或扣款的日期，不是信用卡帳單繳款日。"],"futureModal":["規劃未來支出","填入預計日期、總金額或各項明細，系統會先保留預算。","這不是實際付款。真正消費時仍須新增日常支出。"],"savingModal":["新增預計存款","設定一筆打算留下的錢，會降低可分配生活費。","不會真的從銀行扣款，也不代表已完成轉帳。"],"transactionChooser":["選擇交易","花錢買東西選日常支出；收到生活費選收入入帳；自己的錢在帳戶間移動選資金轉移；付信用卡帳單選信用卡繳款。","支出可選生活預算或個人存款；資金轉移及繳款都不算消費。"],"accountModal":["帳戶流水","收入是資產增加；資金轉移只是在自己的帳戶間搬錢；信用卡繳款同時減少銀行餘額和卡費負債。","例如彰銀轉中信 2,000 元，不算消費。等刷中信簽帳卡才記日常支出。跨行手續費另外記支出。"],"openingModal":["期初餘額設定","請填同一個起算日、當天所有交易發生前的實際金額。信用卡請填全部未清償金額（含未出帳）。","如果用現在的銀行餘額當起點，就不要再把已包含在餘額中的交易算一次。若已有當日交易，請先核對起算日與金額。"]};
+const FEATURE_HELP={"pageSectionFunds":["資金總覽","這裡是你所有錢與卡費的總覽。淨資金＝彰銀＋中信銀行＋現金－尚未繳的信用卡費。","例如銀行有 10,000 元，欠卡費 3,000 元，淨資金就是 7,000 元。卡費準備金只是帳本內的預留，不是真的把錢轉走。"],"pageSectionBudgetPanel":["預算重算","每月先設定生活費及預備金，再扣固定訂閱、手動存款與未來支出預留，剩下的錢按天數分配。","例如 15,000 元先保留 1,000 元預備金與 500 元訂閱，才分配生活費。改金額後按儲存並重算。"],"pageSectionToday":["今天的預算","顯示今天建議還能花多少。依本週剩餘預算和天數計算，不代表銀行餘額。","今天買午餐，就從記帳選日常支出，輸入金額及付款方式。"],"pageSectionWeekList":["每週預算","每週日開始、週六結束；跨月只算當月天數。週結束後，剩餘金額列為預計存款。","本週超支先由後續週預算吸收，再動用預備金及本月已結算週結餘，依最早週開始；不會扣個人存款。"],"pageSectionCalendar":["當月日曆","藍色金額為建議每日預算，紅色為一般支出；其他標記顯示訂閱或未來支出。","訂閱標記是預計續訂日，不等於信用卡繳款日。"],"pageSectionFixed":["固定支出／訂閱","每月固定會花的錢，例如音樂、雲端及會員訂閱。每月1日就從生活預算預留，不等實際扣款。","看到銀行或信用卡扣款後，按確認扣款，避免再記一筆一般支出。停用會從選取月份的次月停止預留。"],"pageSectionFuture":["未來支出","先規劃還沒發生的花費，例如旅行。系統會預留預計金額，降低可花的生活費。","實際花錢仍須記帳。記帳時選擇對應規劃，完成後可釋回未使用預留。"],"pageSectionSavings":["預計存款","已結束週的剩餘加上手動規劃存款。只是預算上的結餘或用途，不會自動轉入銀行。","真正的月結餘請看每月結算；不要把這裡再加到銀行餘額。"],"pageSectionRecords":["最近記帳","查看所選月份的日常支出，按叉號可刪除誤記。","提款、跨行轉帳和繳卡費不在這裡，請到帳戶流水查看。"],"pageSectionAccounts":["我的帳戶","第一次使用先設定期初餘額，就是開始記帳時原本有多少存款、現金和未繳卡費。這不是要再存入一筆錢。","日期是當日交易之前的餘額；如果填的是今天目前餘額，今天已反映在餘額中的交易不可再納入。點各帳戶可修正原期初金額。中信簽帳卡直接扣中信銀行，信用卡則增加待繳卡費。"],"pageSectionSettlement":["每月結算","從當月生活費預算扣掉一般支出、已確認訂閱及尚未確認的固定預留，算出預估結餘。","次月繳卡費不是新消費。月底核對帳目與固定支出後再確認；歷月結餘不等於銀行存款。"],"pageSectionSettings":["備份與設定","可下載 JSON 備份，還原時會取代目前帳本。自訂支出項目可在此管理。","移除支出項目不會刪除歷史記帳。還原前請先備份現有資料。"],"recordModal":["日常支出","選擇支出項目、金額、日期與付款方式。自訂項目可以新增後重複使用。","現金扣現金錢包；簽帳卡扣銀行；信用卡增加負債。選擇個人存款時只影響實際資金，不扣生活預算。"],"fixedModal":["新增訂閱","輸入名稱、每月金額、續訂日、付款方式與生效月份。","續訂日是商家刷卡或扣款的日期，不是信用卡帳單繳款日。"],"futureModal":["規劃未來支出","填入預計日期、總金額或各項明細，系統會先保留預算。","這不是實際付款。真正消費時仍須新增日常支出。"],"savingModal":["新增預計存款","設定一筆打算留下的錢，會降低可分配生活費。","不會真的從銀行扣款，也不代表已完成轉帳。"],"transactionChooser":["選擇交易","花錢買東西選日常支出；收到生活費選收入入帳；自己的錢在帳戶間移動選資金轉移；付信用卡帳單選信用卡繳款。","支出可選生活預算或個人存款；資金轉移及繳款都不算消費。"],"accountModal":["帳戶流水","收入是資產增加；資金轉移只是在自己的帳戶間搬錢；信用卡繳款同時減少銀行餘額和卡費負債。","例如彰銀轉中信 2,000 元，不算消費。等刷中信簽帳卡才記日常支出。跨行手續費另外記支出。"],"openingModal":["期初餘額設定","請填同一個起算日、當天所有交易發生前的實際金額。信用卡請填全部未清償金額（含未出帳）。","如果用現在的銀行餘額當起點，就不要再把已包含在餘額中的交易算一次。若已有當日交易，請先核對起算日與金額。"]};
 const INFO_ICON="<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v6m0-10h.01\"/></svg>";
 const ACCOUNT_ICON_PATHS={"bank":"<path d=\"m3 9 9-6 9 6H3zm2 2v7m5-7v7m4-7v7m5-7v7M3 21h18M4 18h16\"/>","cash":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"3\"/><path d=\"M21 10h-6a3 3 0 0 0 0 6h6m-6-3h.01\"/>","credit":"<rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"2\"/><path d=\"M3 10h18M7 15h4\"/>"};
 function openFeatureHelp(key){
@@ -337,7 +337,7 @@ function renderFunds(){
  const t=fundTotals(),set=(id,n)=>document.getElementById(id).textContent=t?formatMoney(n):"未設定";
  renderNetOverview(t);renderLifeFunding();set("fundNet",t?t.bank+t.debit+t.cash-Math.max(0,t.credit):0);set("fundBank",t?.bank);set("fundCash",t?.cash);set("fundDebit",t?.debit);set("fundCredit",t?Math.max(0,t.credit):0);set("fundFree",t?t.bank+t.debit-Math.max(0,t.credit):0);
  const warning=document.getElementById("fundWarning");
- warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank+t.debit<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank-t.debit)+"。":"待繳卡費為虛擬預留，並未實際轉帳；淨資金不等於本月可花預算。";
+ warning.textContent=!t?"請先設定帳戶期初餘額。":t.credit<0?"信用卡出現溢繳或帳務差額，請核對帳單。":t.bank+t.debit<t.credit?"銀行餘額不足以覆蓋已記錄待繳卡費，尚差 "+formatMoney(t.credit-t.bank-t.debit)+"。":"";
  if(t&&data.accountOpening.debit===undefined){document.getElementById("fundDebit").textContent="待設定";warning.textContent+=" 中信期初餘額尚未設定，目前淨資金僅為暫估。";}
  if(t&&(data.records||[]).some(r=>r.date>=data.accountOpening.date&&r.date<=dateKey(new Date())&&!["bank","cash","credit","debit"].includes(r.method)))warning.textContent+=" 有未分類支出未納入帳戶餘額，請核對。";
 }
@@ -368,7 +368,7 @@ function renderSettlement(){
  const reserve=monthlyOverviewValues(key);row(box,"未動用預備金（結餘內含）",formatMoney(reserve.reserveUse.remaining));row(box,"週結餘抵扣（已反映在結餘）",formatMoney(reserve.weeklyUse.used));
  document.getElementById("settlementNet").textContent=formatMoney(x.net);
  document.getElementById("settlementLabel").textContent=valid?"本月已確認結餘":"本月預估結餘";
- document.getElementById("settlementNote").textContent="結餘已扣除本月刷卡消費，勿再扣卡費；不等於銀行餘額。個人存款支出另列；含未動用預備金。繳卡費、提款及存回銀行不計為消費。手動存款屬資金用途，不再扣一次。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
+ document.getElementById("settlementNote").textContent="已扣刷卡消費，繳款不重複扣除。結餘非銀行餘額。"+(x.unknown?" 有 "+x.unknown+" 筆支出未分類付款方式。":"")+(saved&&!valid?" 舊帳已變更，請重新確認。":"");
  const btn=document.getElementById("settlementConfirm");btn.disabled=key>=now||x.pending>0||valid;btn.textContent=valid?"已確認結算":key>=now?"月底後開放結算":x.pending>0?"請先確認固定支出":"確認月底結算";
  const hist=document.getElementById("settlementHistory");hist.replaceChildren();let total=0,count=0;
  for(const [m,r] of Object.entries(data.monthSettlements||{}).sort((a,b)=>b[0].localeCompare(a[0]))){const ok=m<now&&r.signature===settlementSignature(settlementData(m));row(hist,m,ok?formatMoney(r.net):"待重新確認");if(ok){total+=Number(r.net)||0;count++;}}
@@ -462,18 +462,29 @@ if(!data){
 }
 if(!data.fixedExpenses) data.fixedExpenses = [];
 
-let cloudRevision = null, cloudDirty = false, cloudBusy = false, cloudConflict = false, cloudReady = false;
+let cloudRevision = null, cloudDirty = false, cloudBusy = false, cloudConflict = false, cloudReady = false, cloudAuthExpired = false;
 const cloudMetaKey = "weeklyDiaryCloudMetaV3";
 try {
     const meta=JSON.parse(localStorage.getItem(cloudMetaKey)||"null");
-    if(meta && Number.isSafeInteger(meta.revision)){cloudRevision=meta.revision;cloudDirty=!!meta.dirty;}
+    if(meta){if(Number.isSafeInteger(meta.revision)&&meta.revision>=0)cloudRevision=meta.revision;cloudDirty=!!meta.dirty;}
 } catch {}
 function persistLocal(){
     localStorage.setItem("weeklyDiaryData", JSON.stringify(data));
     localStorage.setItem(cloudMetaKey, JSON.stringify({revision:cloudRevision,dirty:cloudDirty}));
 }
 function cloudStatus(message){
-    const el=document.getElementById("cloudSyncStatus");if(el)el.textContent=message;const shortcut=document.getElementById("syncShortcut"),label=document.getElementById("syncShortcutText");if(shortcut&&label){const problem=/衝突|未完成|無法|失效|尚未同步|待同步/.test(message);shortcut.hidden=!problem;label.textContent=message+" · 前往同步設定";}
+    if(cloudAuthExpired)message="登入已失效；本機資料已保留"+(cloudDirty?"（尚未同步）":"");
+    const el=document.getElementById("cloudSyncStatus");if(el)el.textContent=message;
+    const panel=document.getElementById("cloudSyncPanel");
+    if(panel){panel.classList.toggle("auth-expired",cloudAuthExpired);for(const b of panel.querySelectorAll("[data-auth-required]"))b.hidden=cloudAuthExpired;const login=document.getElementById("cloudLoginBtn");if(login)login.hidden=!cloudAuthExpired;}
+    const shortcut=document.getElementById("syncShortcut"),label=document.getElementById("syncShortcutText");
+    if(shortcut&&label){const problem=cloudAuthExpired||/衝突|未完成|無法|失效|尚未同步|待同步/.test(message);shortcut.hidden=!problem;label.textContent=cloudAuthExpired?"登入已失效 · 重新登入 ›":message+" · 同步設定 ›";label.onclick=cloudAuthExpired?reloginCloud:()=>activateTab("settings");}
+}
+function expireCloudSession(){cloudAuthExpired=true;cloudReady=false;cloudStatus("");if(document.getElementById("monthlyHomeStatus")){renderMonthlyOverview();}}
+function reloginCloud(){
+    if(cloudBusy){alert("請等候同步作業完成。");return;}
+    try{persistLocal();}catch{alert("無法保存本機資料，請先下載備份。");return;}
+    location.assign("/api/auth/login");
 }
 function saveData(){
     cloudDirty=true;persistLocal();
@@ -484,7 +495,7 @@ function validDiary(d){
     return d && typeof d==="object" && ["records","futureExpenses","savings","fixedExpenses"].every(k=>Array.isArray(d[k])&&d[k].every(x=>x&&typeof x==="object"&&/^[a-zA-Z0-9_-]{1,100}$/.test(String(x.id))));
 }
 async function syncCloud(){
-    if(cloudBusy||cloudConflict||!cloudReady||!cloudDirty)return;
+    if(cloudBusy||cloudConflict||cloudAuthExpired||!cloudReady||!cloudDirty)return;
     cloudBusy=true;
     let snapshot;
     try{
@@ -492,7 +503,7 @@ async function syncCloud(){
         cloudStatus("同步中…");
         const r=await fetch("/api/data",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({revision:cloudRevision,data:JSON.parse(snapshot)})});
         if(r.status===409){cloudConflict=true;cloudStatus("版本衝突：本機資料保留，請先備份再載入雲端");return;}
-        if(r.status===401){cloudStatus("登入已失效，請重新登入；本機資料保留");return;}
+        if(r.status===401){expireCloudSession();return;}
         if(!r.ok)throw Error("sync");
         cloudRevision=(await r.json()).revision;
         cloudDirty=JSON.stringify(data)!==snapshot;
@@ -500,7 +511,7 @@ async function syncCloud(){
         cloudStatus(cloudDirty?"尚有變更待同步":"已同步至雲端");
     }catch{cloudStatus("同步未完成，本機資料保留；可重試");}
     finally{cloudBusy=false;}
-    if(cloudDirty&&!cloudConflict&&snapshot!==JSON.stringify(data))syncCloud();
+    if(cloudDirty&&!cloudConflict&&!cloudAuthExpired&&snapshot!==JSON.stringify(data))syncCloud();
 }
 async function refreshCloud(force=false){
     if(cloudBusy)return;
@@ -508,9 +519,12 @@ async function refreshCloud(force=false){
     cloudBusy=true;
     try{
         const r=await fetch("/api/data",{cache:"no-store"});
+        if(r.status===401){expireCloudSession();return;}
         if(!r.ok)throw Error("load");
         const remote=await r.json();
-        if(remote.data!==null&&!validDiary(remote.data))throw Error("invalid");
+        if(!Number.isSafeInteger(remote.revision)||remote.revision<0||(remote.data!==null&&!validDiary(remote.data)))throw Error("invalid");
+        cloudAuthExpired=false;
+        if(!force&&cloudDirty&&cloudRevision===null&&remote.revision===0&&remote.data===null)cloudRevision=0;
         if(!force&&cloudDirty&&cloudRevision!==remote.revision){cloudConflict=true;cloudReady=true;cloudStatus("版本衝突：本機資料保留，請先備份再載入雲端");return;}
         if(!force&&cloudRevision===null&&remote.data!==null&&["records","futureExpenses","savings","fixedExpenses"].some(k=>data[k]?.length)){
             cloudConflict=true;cloudReady=true;cloudStatus("本機已有資料：請先備份，再選擇載入雲端");return;
@@ -524,16 +538,19 @@ async function refreshCloud(force=false){
         cloudStatus(cloudDirty?"本機變更待同步":remote.data===null?"雲端尚無資料，可匯入備份或新增記帳":"已與雲端同步");
     }catch{cloudStatus("無法讀取雲端，本機資料保留");}
     finally{cloudBusy=false;}
-    if(cloudReady&&cloudDirty&&!cloudConflict)syncCloud();
+    if(cloudReady&&cloudDirty&&!cloudConflict&&!cloudAuthExpired)syncCloud();
 }
 async function loadCloudExplicit(){
+    if(cloudAuthExpired){reloginCloud();return;}
     if(!confirm("將下載雲端版本並取代本機資料。請確認已下載本機備份，是否繼續？"))return;
     await refreshCloud(true);
 }
 async function logoutCloud(){
+    if(cloudAuthExpired){reloginCloud();return;}
     if(cloudDirty||cloudBusy){alert("仍有本機變更未同步，請先同步或備份。");return;}
     const r=await fetch("/api/auth/logout",{method:"POST",redirect:"manual"});
     if(r.type==="opaqueredirect"||r.ok){localStorage.removeItem("weeklyDiaryData");localStorage.removeItem(cloudMetaKey);location.replace("/");}
+    else if(r.status===401){expireCloudSession();}
     else alert("登出失敗");
 }
 
@@ -781,16 +798,15 @@ function renderReserveSnapshot(prefix,v,status){
  const heading=document.createElement("div");heading.className="reserve-title";
  const label=document.createElement("strong"),value=document.createElement("strong");label.textContent="預備金剩餘";value.textContent=formatMoney(r.remaining);heading.append(label,value);box.append(heading);
  const track=document.createElement("div"),bar=document.createElement("span");track.className="reserve-track";bar.style.width=(v.reserve>0?Math.max(0,Math.min(100,r.remaining/v.reserve*100)):0)+"%";bar.className=r.extra>0?"reserve-danger":r.used>0?"reserve-warning":"reserve-normal";track.append(bar);box.append(track);
- const sub=document.createElement("p");sub.className="reserve-sub";sub.textContent="原設定 "+formatMoney(v.reserve)+"｜已使用／占用 "+formatMoney(r.used);box.append(sub);
- if(r.planned>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="其中 "+formatMoney(r.planned)+" 為目前預留、存款等規劃占用，未必已實際支出。";box.append(p);}
- if(r.spent>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="依目前預算回推，生活費記帳動用 "+formatMoney(r.spent)+"。";box.append(p);}
- const state=document.createElement("p");state.className=r.extra>0?"reserve-state reserve-state-danger":r.used>0?"reserve-state reserve-state-warning":"reserve-state";state.textContent=r.extra>0?"預備金及週結餘抵扣後，仍不足 "+formatMoney(r.extra)+"。":v.weeklyUse.used>0?"預備金不足，已從結算週結餘抵扣。":r.used>0?"已開始動用或占用預備金。":v.reserve>0?"尚未動用預備金。":"本月未設定預備金。";box.append(state);
+ const sub=document.createElement("p");sub.className="reserve-sub";sub.textContent="共 "+formatMoney(v.reserve)+(r.spent>0?" · 已用 "+formatMoney(r.spent):"")+(r.planned>0?" · 規劃占用 "+formatMoney(r.planned):"");box.append(sub);
+ const state=document.createElement("p");state.className=r.extra>0?"reserve-state reserve-state-danger":r.used>0?"reserve-state reserve-state-warning":"reserve-state";state.textContent=r.extra>0?"抵扣後仍不足 "+formatMoney(r.extra):v.weeklyUse.used>0?"已抵扣週結餘 "+formatMoney(v.weeklyUse.used):r.used>0?"已動用／占用預備金":"";if(state.textContent)box.append(state);
  const w=v.weeklyUse,weekly=document.createElement("div");weekly.className="weekly-reclaim";
  const line=(label,value)=>{const row=document.createElement("div");row.className="monthly-value-row";const l=document.createElement("span"),n=document.createElement("strong");l.textContent=label;n.textContent=formatMoney(value);row.append(l,n);weekly.append(row);};
- line("已結算週原結餘",w.total);line("預備金不足時已抵扣",w.used);line("剩餘週結餘／預計存款",w.remaining);
- if(w.used>0.005){const details=document.createElement("details");details.className="reserve-history weekly-history";details.open=weeklyOpen;const summary=document.createElement("summary");summary.textContent="查看各週抵扣明細";details.append(summary);
- for(const item of w.rows.filter(x=>x.used>0.005)){const row=document.createElement("div");row.className="reserve-history-row";const l=document.createElement("div"),name=document.createElement("strong"),note=document.createElement("small"),amount=document.createElement("strong");name.textContent="第 "+item.index+" 週 · "+formatDate(item.start)+"–"+formatDate(item.end);note.textContent="原結餘 "+formatMoney(item.original)+" · 剩餘 "+formatMoney(item.remaining);amount.textContent="−"+formatMoney(item.used);l.append(name,note);row.append(l,amount);details.append(row);}weekly.append(details);}
- const weeklyNote=document.createElement("p");weeklyNote.className="reserve-sub";weeklyNote.textContent="只抵扣本月已結束週的預計存款，由最早一週開始；依目前支出及規劃試算，不會轉帳或扣除個人存款。";weekly.append(weeklyNote);box.append(weekly);
+ line("剩餘週結餘（預計存款）",w.remaining);
+ if(w.used>0.005){const details=document.createElement("details");details.className="reserve-history weekly-history";details.open=weeklyOpen;const summary=document.createElement("summary");summary.textContent="週結餘抵扣明細";details.append(summary);
+ const totals=document.createElement("p");totals.className="reserve-sub";totals.textContent="原結餘 "+formatMoney(w.total)+" · 已抵扣 "+formatMoney(w.used);details.append(totals);
+ for(const item of w.rows.filter(x=>x.used>0.005)){const row=document.createElement("div");row.className="reserve-history-row";const l=document.createElement("div"),name=document.createElement("strong"),note=document.createElement("small"),amount=document.createElement("strong");name.textContent="第 "+item.index+" 週 · "+formatDate(item.start)+"–"+formatDate(item.end);note.textContent="原結餘 "+formatMoney(item.original)+" · 剩餘 "+formatMoney(item.remaining);amount.textContent="−"+formatMoney(item.used);l.append(name,note);row.append(l,amount);details.append(row);}const note=document.createElement("p");note.className="reserve-sub";note.textContent="只抵扣本月已結算週，由最早一週開始；不會轉帳或扣個人存款。依目前帳本試算。";details.append(note);weekly.append(details);}
+ box.append(weekly);
  if(v.reserveSaved>0){const p=document.createElement("p");p.className="reserve-sub";p.textContent="月份已結束，未動用 "+formatMoney(v.reserveSaved)+" 已列入預計存款（非實際轉帳）。";box.append(p);}
  if(r.history.length){const details=document.createElement("details");details.className="reserve-history";details.open=historyOpen;
  const summary=document.createElement("summary");summary.textContent="查看造成動用的記帳（"+r.history.length+" 筆）";details.append(summary);
@@ -814,9 +830,10 @@ function monthlyOverviewValues(key){
  return {key,budget:x.budget,carry:x.carry||0,net:x.net,spent,outside:x.outside||0,pending:x.pending,reserve,manual,future,automatic,retained,available:Math.max(0,raw),short:Math.max(0,-raw),groups,reserveUse,reserveSaved,weeklyUse};
 }
 function monthlyDataStatus(){
- if(location.hostname!=="week-save.luc951218.workers.dev")return {ready:true,note:"依本機帳本計算"};
- if(cloudReady&&!cloudConflict)return {ready:true,note:cloudDirty?"依本機帳本計算・尚有變更待同步":"依目前帳本計算"};
+ if(location.hostname!=="week-save.luc951218.workers.dev")return {ready:true,note:"本機帳本"};
+ if(cloudReady&&!cloudConflict)return {ready:true,note:cloudDirty?"有變更待同步":""};
  const cached=!!localStorage.getItem("weeklyDiaryData");
+ if(cloudAuthExpired)return {ready:cached,note:cached?"登入失效 · 顯示本機資料":"登入失效 · 請重新登入"};
  return {ready:cached,note:cloudConflict?"雲端與本機資料有衝突，目前僅顯示本機帳本":cloudBusy?"正在同步雲端帳本"+(cached?"・暫顯示本機資料":""):(cached?"依本機帳本計算・尚未與雲端核對":"尚未取得帳本，請先同步")};
 }
 function paintMonthlySnapshot(prefix,v,status){
@@ -827,16 +844,16 @@ function paintMonthlySnapshot(prefix,v,status){
  const box=document.getElementById(prefix+"Rows");box.replaceChildren();
  renderReserveSnapshot(prefix,v,status);
  if(!status.ready)return;
- const lines=[["生活費預算結餘（未扣下列預留）",v.net],["原設定預備金",v.reserve],["尚未使用的活動／未來支出預留",v.future],["手動預計存款",v.manual],["已結束週的預計存款（抵扣後）",v.automatic],["不再使用的代墊回沖",v.retained]];
- for(const [name,amount] of lines){if(name!=="生活費預算結餘（未扣下列預留）"&&amount<=0)continue;const row=document.createElement("div");row.className="monthly-value-row";const label=document.createElement("span"),value=document.createElement("strong");label.textContent=name;value.textContent=formatMoney(amount);row.append(label,value);box.append(row);}
- if(v.reserveUse.extra>0){const p=document.createElement("p");p.className="monthly-short";p.textContent="預備金與週結餘抵扣後仍不足 "+formatMoney(v.reserveUse.extra)+"。";box.append(p);}
+ const lines=[["生活費結餘（扣預留前）",v.net],["原設定預備金",v.reserve],["未來支出預留",v.future],["手動預計存款",v.manual],["週結餘（抵扣後）",v.automatic],["保留代墊回沖",v.retained]];
+ for(const [name,amount] of lines){if(name!=="生活費結餘（扣預留前）"&&amount<=0)continue;const row=document.createElement("div");row.className="monthly-value-row";const label=document.createElement("span"),value=document.createElement("strong");label.textContent=name;value.textContent=formatMoney(amount);row.append(label,value);box.append(row);}
+
 }
 function renderMonthlySpending(v,status){
  const box=document.getElementById("monthlyCategoryRows"),opened=new Set([...box.querySelectorAll("details[open]")].map(x=>x.dataset.category));box.replaceChildren();
  document.getElementById("monthlySpendingMonth").textContent=v.key.replace("-"," 年 ")+" 月";
  document.getElementById("monthlySpendingTotal").textContent=status.ready?formatMoney(v.spent):"—";
- document.getElementById("monthlySpendingOutside").textContent=status.ready?"另用個人存款 "+formatMoney(v.outside)+"（不扣生活費）":"";
- document.getElementById("monthlySpendingPending").textContent=status.ready&&v.pending>0?"另有尚未扣款的固定支出預留 "+formatMoney(v.pending)+"，不列入已花金額。":"";
+ document.getElementById("monthlySpendingOutside").textContent=status.ready&&v.outside>0?"另用個人存款 "+formatMoney(v.outside)+"（不扣生活費）":"";
+ document.getElementById("monthlySpendingPending").textContent=status.ready&&v.pending>0?"未扣款預留 "+formatMoney(v.pending)+"（未計入支出）":"";
  if(!status.ready||!v.groups.length){const empty=document.createElement("p");empty.className="fund-note";empty.textContent=status.ready?"這個月還沒有已記錄的生活費支出。":status.note;box.append(empty);return;}
  for(const g of v.groups){
   const details=document.createElement("details");details.className="monthly-category";details.dataset.category=g.category;details.open=opened.has(g.category);
@@ -892,7 +909,7 @@ function renderBudgetCenter(){
  const values={v2StatBudget:x.budget,v2StatFixed:fixed,v2StatDaily:v2BaseDailyBudget(),v2StatSpent:spent,v2StatOverage:monthly.reserveUse.extra,v2StatSavings:saved+manual+monthly.reserveSaved};
  for(const [id,value] of Object.entries(values))document.getElementById(id).textContent=formatMoney(value);
  document.getElementById("v2ReallocationBox").textContent="本週剩餘 "+formatMoney(Math.max(0,v2WeekData(getWeekByDate(today)).remaining))+"｜當日剩餘 "+formatMoney(Math.max(0,allow-spentToday))+"｜本月尚可分配 "+formatMoney(Math.max(0,available));
- document.getElementById("v2BudgetNoteBox").textContent="預備金剩餘 "+formatMoney(monthly.reserveUse.remaining)+"／"+formatMoney(x.reserve)+"｜未來支出預留 "+formatMoney(future)+"｜手動存款 "+formatMoney(manual)+"｜已抵扣週結餘 "+formatMoney(monthly.weeklyUse.used)+"。超支先由後續週預算吸收，再動用預備金及本月已結算週結餘。";
+ document.getElementById("v2BudgetNoteBox").textContent="預備金剩餘 "+formatMoney(monthly.reserveUse.remaining)+"｜未來預留 "+formatMoney(future)+(manual>0?"｜手動存款 "+formatMoney(manual):"")+(monthly.weeklyUse.used>0?"｜週結餘抵扣 "+formatMoney(monthly.weeklyUse.used):"");
  renderBudgetSettings();
 }
 
@@ -1347,7 +1364,7 @@ function activateTab(page,scroll=true){
  const group=["budget","calendar","budgetSetup"].includes(page)?"budget":["home","accounts","credit"].includes(page)?page:"more";
  document.querySelectorAll(".line-nav-btn").forEach(btn=>{const selected=btn.dataset.page===group;btn.classList.toggle("active",selected);if(selected)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");});
  document.getElementById("pageTitle").textContent=PAGE_META[page][0];
- document.getElementById("pageSubtitle").textContent=PAGE_META[page][1];
+ document.getElementById("pageSubtitle").textContent=PAGE_META[page][1];document.getElementById("pageSubtitle").hidden=true;
  document.getElementById("pageBack").hidden=group!=="more"||page==="more";
  document.getElementById("budgetTabs").hidden=group!=="budget";
  document.querySelectorAll("#budgetTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.view===page)));
@@ -1842,19 +1859,19 @@ render();
 setInterval(()=>{if(!document.querySelector(".modal.show"))render();},60000);
 const cloudPanel=document.createElement("div");cloudPanel.id="cloudSyncPanel";
 cloudPanel.style.cssText="margin:0 0 16px;padding:12px;background:#fff;border-radius:12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap";
-cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status">連線中…</span><button class="small-btn" type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" type="button" onclick="logoutCloud()">登出</button>';
+cloudPanel.innerHTML='<span id="cloudSyncStatus" role="status" aria-live="polite">連線中…</span><button id="cloudLoginBtn" class="add-btn" type="button" onclick="reloginCloud()" hidden>使用 Google 重新登入</button><button class="small-btn" data-auth-required type="button" onclick="refreshCloud()">同步</button><button class="small-btn" type="button" onclick="backupData()">備份本機</button><button class="small-btn" data-auth-required type="button" onclick="loadCloudExplicit()">載入雲端</button><button class="small-btn" data-auth-required type="button" onclick="logoutCloud()">登出</button>';
 document.querySelector(".release-panel").after(cloudPanel);cloudPanel.hidden=currentTab!=="settings";
 if(location.hostname==="week-save.luc951218.workers.dev"){
     refreshCloud().finally(renderMonthlyOverview);
     window.addEventListener("online",()=>refreshCloud());
-    setInterval(()=>{if(!document.querySelector(".modal.show")&&!document.hidden&&!cloudConflict)refreshCloud();},45000);
+    setInterval(()=>{if(!document.querySelector(".modal.show")&&!document.hidden&&!cloudConflict&&!cloudAuthExpired)refreshCloud();},45000);
 }else{cloudPanel.remove();}
 showMonthlyOpening();
 let monthlyHiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){monthlyHiddenAt=Date.now();return;}if(monthlyHiddenAt&&Date.now()-monthlyHiddenAt>=300000){showMonthlyOpening();}monthlyHiddenAt=0;});
 
 /* Version check and safe reload */
-const APP_VERSION="4.9.2";
+const APP_VERSION="4.9.3";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
@@ -1888,7 +1905,8 @@ async function checkRelease(manual=false){
 async function applyRelease(){
     if(!releaseAvailable||applyingRelease)return;
     if(document.querySelector(".modal.show")){alert("請先儲存或關閉正在編輯的表單。");return;}
-    if(cloudBusy||cloudDirty||cloudConflict){alert("請先完成雲端同步或處理版本衝突，再更新。");return;}
+    if(cloudBusy||cloudConflict){alert("請先完成同步或處理版本衝突，再更新。");return;}
+    if(cloudDirty&&!confirm("有未同步的記帳資料。更新會保留本機資料，但建議先備份。仍要更新？"))return;
     if(!confirm("將重新載入最新版本，已儲存的記帳資料及登入狀態會保留。確定更新？"))return;
     applyingRelease=true;
     try{persistLocal();}catch{applyingRelease=false;alert("本機儲存失敗，請先備份資料。");return;}
