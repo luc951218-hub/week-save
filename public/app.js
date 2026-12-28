@@ -112,7 +112,7 @@ function lifeWarnings(t,life){
 function focusLifeAdjustment(id){
  activateTab("accounts",false);const fold=document.getElementById("accountMovementsFold");if(fold)fold.open=true;
  const row=[...document.getElementById("accountMovements").children].find(e=>e.dataset.movementId===id);
- if(row){row.classList.add("life-issue-highlight");row.scrollIntoView({block:"center",behavior:"smooth"});setTimeout(()=>row.classList.remove("life-issue-highlight"),4000);}
+ if(row){row.classList.add("life-issue-highlight");scrollAppTo(row,"center","smooth");setTimeout(()=>row.classList.remove("life-issue-highlight"),4000);}
 }
 function renderLifeIssues(life){
  const box=document.getElementById("lifeFundingIssues");box.replaceChildren();box.hidden=!life.issues.length;
@@ -653,7 +653,31 @@ function saveReimbursement(){
  (data.accountMovements??=[]).push({id:crypto.randomUUID(),type:"reimbursement",recordId:r.id,date,amount,to,allocation,note:document.getElementById("refundNote").value.trim()});
  saveData();closeModal("refundModal");render();
 }
-function renderAdvances(){const box=document.getElementById("advanceList");box.replaceChildren();const rows=(data.records||[]).filter(r=>Number(r.advanceAmount)>0).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById("advanceOutstanding").textContent=formatMoney(rows.reduce((n,r)=>n+advanceOutstanding(r),0));for(const r of rows){const card=document.createElement("div");card.className="advance-row";const h=document.createElement("strong");h.textContent=r.name+" · "+r.date;const p=document.createElement("p");p.className="fund-note";p.textContent=(r.advancePerson?r.advancePerson+" · ":"")+"原付 "+formatMoney(r.amount)+" ／ 已回沖 "+formatMoney(advanceReceived(r.id))+" ／ "+(advanceOutstanding(r)>0?"待收 "+formatMoney(advanceOutstanding(r)):"已結清");card.append(h,p);const btn=(label,action)=>{const b=document.createElement("button");b.type="button";b.className="secondary-btn";b.textContent=label;b.onclick=action;card.append(b);};btn("編輯代墊",()=>openAdvance(r.id));if(advanceOutstanding(r)>0)btn("登錄還款",()=>openReimbursement(r.id));for(const m of advanceReceipts(r.id)){const line=document.createElement("p");line.className="fund-note";line.textContent=m.date+" · "+formatMoney(m.amount)+" · "+movementAccountLabel(m.to)+" · "+({save:"保留結餘",budget:"回補同月生活費",next:"下月使用"}[m.allocation]||"保留結餘")+(m.note?" · "+m.note:"");card.append(line);btn("撤銷此筆回沖",()=>deleteMovement(m.id));}box.append(card);}if(!rows.length)box.textContent="尚無代墊款。從記帳紀錄點選「代墊」設定。";}
+function renderAdvances(){
+ const box=document.getElementById("advanceList"),expanded=new Set([...box.querySelectorAll("details[open][data-advance-id]")].map(x=>x.dataset.advanceId)),settledOpen=!!document.getElementById("settledAdvancesFold")?.open;
+ box.replaceChildren();
+ const rows=(data.records||[]).filter(r=>Number(r.advanceAmount)>0).sort((a,b)=>b.date.localeCompare(a.date)),pending=rows.filter(r=>advanceOutstanding(r)>0),settled=rows.filter(r=>advanceOutstanding(r)<=0);
+ document.getElementById("advanceOutstanding").textContent=formatMoney(pending.reduce((n,r)=>n+advanceOutstanding(r),0));
+ const rowFor=r=>{
+  const remaining=advanceOutstanding(r),received=advanceReceived(r.id),card=makeDisclosure(r.name||"代墊",{className:"advance-disclosure",open:expanded.has(r.id)});
+  card.details.dataset.advanceId=r.id;const label=card.summary.querySelector(".disclosure-label"),date=document.createElement("small");date.textContent=r.date;label.append(date);
+  card.value.hidden=false;card.value.textContent=remaining>0?formatMoney(remaining):"已結清";card.value.classList.toggle("advance-unpaid",remaining>0);card.value.classList.toggle("advance-settled",remaining<=0);
+  const meta=document.createElement("p");meta.className="fund-note";meta.textContent=(r.advancePerson?r.advancePerson+" · ":"")+"原付 "+formatMoney(r.amount)+" · 代墊 "+formatMoney(r.advanceAmount)+" · 已收 "+formatMoney(received);card.body.append(meta);
+  const actions=document.createElement("div");actions.className="advance-actions";
+  const button=(label,action,primary=false)=>{const b=document.createElement("button");b.type="button";b.className=primary?"add-btn":"secondary-btn";b.textContent=label;b.onclick=action;return b;};
+  if(remaining>0)actions.append(button("登錄還款",()=>openReimbursement(r.id),true));
+  actions.append(button("編輯代墊",()=>openAdvance(r.id)));card.body.append(actions);
+  const receipts=advanceReceipts(r.id);
+  if(receipts.length){
+   const title=document.createElement("p");title.className="advance-receipts-title";title.textContent="還款紀錄";card.body.append(title);
+   for(const m of receipts){const line=document.createElement("div");line.className="advance-receipt";const left=document.createElement("div"),main=document.createElement("strong"),sub=document.createElement("small");main.textContent=formatMoney(m.amount);sub.textContent=m.date+" · "+movementAccountLabel(m.to)+" · "+({save:"保留結餘",budget:"回補同月生活費",next:"下月使用"}[m.allocation]||"保留結餘")+(m.note?" · "+m.note:"");left.append(main,sub);const undo=button("撤銷",()=>deleteMovement(m.id));undo.classList.add("advance-undo");undo.setAttribute("aria-label","撤銷 "+m.date+" 的還款 "+formatMoney(m.amount));line.append(left,undo);card.body.append(line);}
+  }
+  return card.details;
+ };
+ if(pending.length){const heading=document.createElement("h3");heading.className="advance-group-title";heading.textContent="待收款（"+pending.length+"）";box.append(heading);pending.forEach(r=>box.append(rowFor(r)));}
+ else{const empty=document.createElement("p");empty.className="empty advance-empty";empty.textContent=rows.length?"沒有待收款":"尚無代墊款，從記帳紀錄設定代墊。";box.append(empty);}
+ if(settled.length){const group=makeDisclosure("已結清（"+settled.length+"）",{id:"settledAdvancesFold",className:"inner-disclosure settled-advance-group",open:settledOpen});group.value.hidden=false;group.value.textContent=formatMoney(settled.reduce((n,r)=>n+advanceReceived(r.id),0));settled.forEach(r=>group.body.append(rowFor(r)));box.append(group.details);}
+}
 
 function budgetExpenseTotal(records){return records.filter(r=>!isSavingsSpend(r)).reduce((n,r)=>n+netPersonalExpense(r),0);}
 function savingsExpenseTotal(records){return records.filter(isSavingsSpend).reduce((n,r)=>n+netPersonalExpense(r),0);}
@@ -895,7 +919,7 @@ function showMonthlyOpening(){
 function openMonthlySpending(){
  closeModal("monthlyOpeningModal");
  const now=new Date();currentMonth=new Date(now.getFullYear(),now.getMonth(),1);render();activateTab("home",false);
- document.getElementById("monthlySpendingOverviewFold").open=true;document.getElementById("monthlySpendingOverview").scrollIntoView({block:"start",behavior:"smooth"});
+ document.getElementById("monthlySpendingOverviewFold").open=true;scrollAppTo(document.getElementById("monthlySpendingOverview"),"start","smooth");
 }
 
 function renderSummary(){
@@ -1453,12 +1477,19 @@ function setupPages(){
  const old=document.querySelector(".main-grid");if(old)old.hidden=true;
  const release=document.querySelector(".release-panel");content.before(release);release.classList.remove("line-page-hidden");
 }
+function scrollAppTo(target,align="start",behavior="auto"){
+ const app=document.querySelector("body > .app");if(!app)return;
+ if(!target){app.scrollTo({top:0,behavior});return;}
+ const box=app.getBoundingClientRect(),rect=target.getBoundingClientRect(),offset=align==="center"?Math.max(0,(app.clientHeight-rect.height)/2):12;
+ app.scrollTo({top:Math.max(0,app.scrollTop+rect.top-box.top-offset),behavior});
+}
 function activateTab(page,scroll=true){
  if(page==="record"){openTransactionChooser();return;}
  if(!PAGE_MAP[page])page="home";currentTab=page;
  const content=document.getElementById("pageContent"),active=PAGE_MAP[page];content.dataset.page=page;
  for(const el of content.children)el.classList.toggle("line-page-hidden",!active.includes(el.id));
- for(const id of active){const el=document.getElementById(id);if(el)content.append(el);}
+ const present=[...content.children].filter(el=>active.includes(el.id)).map(el=>el.id);
+ if(present.join("|")!==active.join("|"))for(const id of active){const el=document.getElementById(id);if(el)content.append(el);}
  const group=["budget","calendar","budgetSetup"].includes(page)?"budget":["home","accounts","credit"].includes(page)?page:"more";
  document.querySelectorAll(".line-nav-btn").forEach(btn=>{const selected=btn.dataset.page===group;btn.classList.toggle("active",selected);if(selected)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");});
  document.getElementById("pageHeading").hidden=page==="home";document.getElementById("pageTitle").textContent=PAGE_META[page][0];
@@ -1470,7 +1501,7 @@ function activateTab(page,scroll=true){
  const release=document.querySelector(".release-panel");release.classList.remove("line-page-hidden");release.hidden=page!=="settings";
  const cloud=document.getElementById("cloudSyncPanel");if(cloud)cloud.hidden=page!=="settings";
  document.getElementById("releaseShortcut").hidden=page==="settings"||!document.getElementById("applyRelease")||document.getElementById("applyRelease").hidden;
- if(scroll)window.scrollTo({top:0,behavior:"auto"});
+ if(scroll)scrollAppTo(null);
 }
 
 /* =========================================================
@@ -1976,7 +2007,7 @@ let monthlyHiddenAt=0;
 document.addEventListener("visibilitychange",()=>{if(document.hidden){monthlyHiddenAt=Date.now();return;}if(lastRenderDay!==dateKey(new Date())&&!document.querySelector(".modal.show"))render();if(monthlyHiddenAt&&Date.now()-monthlyHiddenAt>=300000){showMonthlyOpening();}monthlyHiddenAt=0;});
 
 /* Version check and safe reload */
-const APP_VERSION="4.9.5";
+const APP_VERSION="4.9.6";
 let releaseAvailable=false, checkingRelease=false, applyingRelease=false;
 function newerVersion(a,b){
     const x=a.split(".").map(Number),y=b.split(".").map(Number);
