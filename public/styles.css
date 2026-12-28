@@ -1441,3 +1441,88 @@ html,body,.app,button,a,input,select,textarea,label,[role=button]{touch-action:m
 
 /* V4.9.4: compact expired-plan archive */
 .archived-future-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);min-width:0}.archived-future-row>div{min-width:0;overflow-wrap:anywhere}.archived-future-row small{display:block;color:var(--sub);font-size:12px;margin-top:3px}.archived-future-row button{white-space:nowrap;flex-shrink:0}
+
+/* V4.9.5 — calm, compact mobile dashboard; native details for secondary information. */
+:root{--dashboard-ink:#192f46;--dashboard-muted:#66778b;--dashboard-line:#e3e9ee}
+.app{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+#pageHeading[hidden],.app-disclosure [hidden]{display:none!important}
+.page-heading{margin:12px 0 10px}.page-heading h2{font-size:19px;font-weight:700}
+.header{margin-bottom:12px;row-gap:8px}.header .logo-area h1{font-size:25px;letter-spacing:-.04em}
+.month-selector{background:#fff;border-radius:10px;min-height:42px}.month-title{font-weight:650}
+.monthly-budget-card{border:0!important;border-radius:17px!important;margin-bottom:16px!important;box-shadow:0 3px 14px #193a5910}
+.monthly-budget-top{padding:20px 18px 16px;background:#153b63}
+.monthly-period{font-size:12px;opacity:.92}.monthly-budget-label{font-size:14px;margin-top:10px}.monthly-amount{font-size:clamp(38px,10vw,50px);margin:4px 0 15px;font-weight:700}
+.home-key-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding-top:14px;border-top:1px solid #ffffff35;gap:14px}
+.home-key-stat{min-width:0}.home-key-stat+.home-key-stat{padding-left:14px;border-left:1px solid #ffffff35}
+.home-key-stat .summary-label{font-size:12px;color:#dbe7f2;margin:0 0 4px}.home-key-stat .summary-value{font-size:24px;line-height:1.18;font-weight:650;color:white;letter-spacing:-.03em;overflow-wrap:anywhere}
+.monthly-budget-body{padding:2px 18px 11px}
+#monthlyHomeReserve .reserve-title strong:last-child{font-size:19px}
+#monthlyHomeReserve .reserve-panel{padding-block:9px}
+#monthlyHomeReserve .weekly-reclaim{border:0;margin-top:3px;padding-top:0}
+#monthlyHomeReserve .weekly-reclaim .monthly-value-row{border:0;padding:6px 0 0}
+#monthlyHomeReserve .reserve-track{height:5px;margin:6px 0 4px}
+.app-disclosure{min-width:0;margin:0}
+.app-disclosure>summary,.week-disclosure>summary,.record-disclosure>summary{display:flex;align-items:center;gap:10px;min-width:0;cursor:pointer;list-style:none;-webkit-tap-highlight-color:transparent}
+.app-disclosure>summary::-webkit-details-marker,.week-disclosure>summary::-webkit-details-marker,.record-disclosure>summary::-webkit-details-marker{display:none}
+.app-disclosure>summary::marker,.week-disclosure>summary::marker,.record-disclosure>summary::marker{content:""}
+.app-disclosure>summary:focus-visible,.week-disclosure>summary:focus-visible,.record-disclosure>summary:focus-visible{outline:2px solid #3979ab;outline-offset:3px;border-radius:5px}
+.app-disclosure>summary{min-height:52px;padding:12px 0;color:var(--dashboard-ink);font-size:14px}
+.disclosure-label{min-width:0;flex:1;font-weight:650;overflow-wrap:anywhere}
+.disclosure-value{font-size:14px;color:var(--dashboard-ink);font-weight:650;font-variant-numeric:tabular-nums;max-width:47%;text-align:right;overflow-wrap:anywhere}
+.disclosure-attention{color:#a36a20}
+.disclosure-chevron{flex:0 0 9px;height:9px;border-right:1.8px solid #8092a5;border-bottom:1.8px solid #8092a5;transform:rotate(45deg);margin:0 3px 4px 2px}
+details[open]>summary .disclosure-chevron{transform:rotate(225deg);margin-top:7px}
+.disclosure-body{min-width:0;padding:0 0 9px}
+.dashboard-section{padding:0 16px!important;margin:0 0 8px!important;border:1px solid var(--dashboard-line)!important;border-radius:11px!important;background:#fff!important;box-shadow:none!important;min-width:0}
+#lifeFundingOverview.dashboard-section,#homeNetOverview.dashboard-section{padding:0 16px!important}
+#pageContent>.dashboard-section{overflow:hidden}
+#pageContent>.dashboard-section>.dashboard-disclosure>summary{min-height:54px}
+.dashboard-disclosure[open]>.disclosure-body{border-top:1px solid var(--dashboard-line);padding-top:9px}
+.dashboard-disclosure .card-header{margin:0 0 5px;align-items:center}
+.dashboard-disclosure .card-header:has(> .card-title[hidden]):not(:has(button)){display:none}
+.dashboard-disclosure .home-net-top{background:transparent;color:var(--sub);padding:0;margin:0}.dashboard-disclosure .home-net-top>strong,.dashboard-disclosure .home-net-label{display:none}.dashboard-disclosure .home-net-top small{color:var(--sub);font-size:12px}
+.dashboard-disclosure .net-overview-row{margin:0!important}
+.dashboard-section>.net-warning,.dashboard-section>#fundWarning:not(:empty){margin:0 0 10px!important;padding:8px 10px;background:#fff3f2;color:#a23b40;border-radius:8px;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#homeAccountingIssues{padding:0}
+.dashboard-disclosure .monthly-spent-header{display:none}
+.dashboard-disclosure .monthly-spending-note{margin:0 0 4px}
+#pageContent #pageSectionSummary .summary-card{padding:10px 0;border-bottom:1px solid var(--dashboard-line);border-right:0;display:flex;flex-direction:column;align-items:stretch;gap:3px;background:#fff;color:var(--dashboard-ink)}
+#pageContent #pageSectionSummary .summary-card:last-child{border-bottom:0}
+#pageSectionSummary .summary-card .summary-value{font-size:20px;font-weight:650;line-height:1.2;color:var(--dashboard-ink)}
+#pageSectionSummary .summary-card .summary-small,#pageSectionSummary .home-progress-caption{font-size:12px;color:var(--dashboard-muted)}
+#pageSectionSummary .home-progress{background:#e8edf2;margin:4px 0}
+#pageSectionSummary #homeProgressFill{background:#3976a2}
+.summary-detail-label{font-size:13px;font-weight:650;color:var(--dashboard-ink)}
+#pageContent[data-page=home] .dashboard-section.dashboard-first{border-radius:13px 13px 0 0!important;margin-bottom:0!important}
+#pageContent[data-page=home] .dashboard-section.dashboard-first~.dashboard-section:not(.dashboard-last){border-radius:0!important;margin-bottom:0!important;border-top:0!important}
+#pageContent[data-page=home] .dashboard-section.dashboard-last{border-radius:0 0 13px 13px!important;border-top:0!important;margin-bottom:16px!important}
+.inner-disclosure{border-top:1px solid var(--dashboard-line);margin:9px 0 0}
+.inner-disclosure .disclosure-body{padding:0 0 9px}
+.inner-disclosure .v2-budget-note{margin-top:0!important}
+#pageSectionAccounts .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#pageSectionAccounts .account-actions button{min-height:44px;margin:0}
+#accountSettingsFold .disclosure-body button{width:100%}
+#pageSectionFunds .fund-grid .fund-main{background:transparent;color:var(--sub);padding:0 0 4px;margin:0;border:0}#pageSectionFunds .fund-main strong,#pageSectionFunds .fund-main small:first-child{display:none}#pageSectionFunds .fund-main small{color:var(--sub)}
+#pageSectionFunds .fund-grid{padding:0}
+#pageSectionCredit .account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#pageSectionCredit .account-actions button{margin:0;min-width:0}
+#weekList .week-disclosure,#recordList .record-disclosure{display:block;padding:0 0 0;border-bottom:1px solid var(--dashboard-line);margin:0;min-width:0}
+#weekList .week-disclosure.current{padding:0 9px;border-left:3px solid var(--primary);border-radius:7px}
+.week-disclosure>summary{min-height:61px;padding:10px 0;justify-content:space-between}
+.week-disclosure>summary>div:first-child{flex:1;min-width:0}.week-disclosure>summary .week-amount{min-width:0;text-align:right}
+.week-disclosure[open]{padding-bottom:10px!important}.week-disclosure .week-bar{margin-top:0}.week-disclosure .week-bottom,.week-disclosure .v2-week-detail{margin-bottom:5px}
+.record-summary{min-height:62px;padding:11px 0}
+.record-summary .record-left{min-width:0;flex:1}
+.record-summary .record-amount{font-size:15px;white-space:nowrap}
+.record-actions-row{display:flex!important;justify-content:flex-end;gap:7px;padding:0 0 11px}
+.record-actions-row button{min-height:36px}
+.more-menu{padding:12px 16px!important}.more-menu button{min-height:49px;padding:10px 0;font-size:14px}
+.more-menu .menu-group+.menu-group{margin-top:14px}
+.compact-details>summary,.reserve-history>summary{min-height:34px;display:list-item;line-height:1.4;padding-top:7px}
+#monthlyOpeningModal .monthly-opening-hero{padding:18px 16px 12px}
+#monthlyOpeningModal .monthly-amount{margin-bottom:4px}
+#monthlyOpeningModal .modal-box{max-height:calc(90dvh - env(safe-area-inset-top));overflow-y:auto}
+#monthlyOpeningModal .reserve-panel{padding:8px 0}
+@media(max-width:360px){.dashboard-section,#lifeFundingOverview.dashboard-section,#homeNetOverview.dashboard-section{padding:0 12px!important}.disclosure-value{font-size:13px}.monthly-budget-top{padding:16px 14px 13px}.monthly-budget-body{padding-inline:14px}.home-key-stat .summary-value{font-size:22px}.record-summary .record-amount{font-size:14px}}
+
+.refund-rule{padding:10px 12px;background:#eaf2f8;color:#204f7c;border-radius:8px;margin:10px 0;font-size:13px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
